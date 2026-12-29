@@ -1,0 +1,106 @@
+import OSLog
+import WebKit
+
+/// Connects the page's Notification API to `SystemNotifier`.
+///
+/// WKWebView does not show web notifications: depending on the macOS version, its
+/// Notification API is missing or denies every request. A user script replaces it
+/// on the hosts that serve Google Chat.
+@MainActor
+final class NotificationBridge: NSObject {
+    static let handlerName = "gchatNativeNotifications"
+
+    private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "notifications")
+    private let notifier: SystemNotifier
+    private var installedPermission = WebNotificationPermission.default
+    /// The frames that created notifications, needed to report a click.
+    private var frames: [(identifier: String, frame: WKFrameInfo)] = []
+
+    init(notifier: SystemNotifier) {
+        self.notifier = notifier
+    }
+
+    func install(in controller: WKUserContentController) {
+        controller.addScriptMessageHandler(self, contentWorld: .page, name: Self.handlerName)
+        controller.addUserScript(Self.makeUserScript(permission: installedPermission))
+    }
+
+    func refreshPermission(in controller: WKUserContentController) async {
+        let permission = await notifier.permission()
+        guard permission != installedPermission else { return }
+        installedPermission = permission
+        logger.info("Notification permission: \(permission.rawValue, privacy: .public)")
+        controller.removeAllUserScripts()
+        controller.addUserScript(Self.makeUserScript(permission: permission))
+    }
+
+    static func makeUserScript(permission: WebNotificationPermission) -> WKUserScript {
+        guard let url = Bundle.main.url(forResource: "WebNotification", withExtension: "js"),
+              let template = try? String(contentsOf: url, encoding: .utf8)
+        else {
+            fatalError("WebNotification.js is missing from the app bundle")
+        }
+        let hosts = GoogleHosts.chat.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
+        let source = """
+            (\(template.trimmingCharacters(in: .whitespacesAndNewlines)))\
+            ("\(handlerName)", "\(permission.rawValue)", [\(hosts)]);
+            """
+        return WKUserScript(
+            source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page
+        )
+    }
+
+    func dispatchClick(_ identifier: String, in webView: WKWebView) {
+        guard let index = frames.lastIndex(where: { $0.identifier == identifier }) else { return }
+        let frame = frames.remove(at: index).frame
+        webView.callAsyncJavaScript(
+            "window.dispatchEvent(new CustomEvent(name, { detail: identifier }))",
+            arguments: ["name": "\(Self.handlerName).click", "identifier": identifier],
+            in: frame,
+            in: .page
+        ) { [logger] result in
+            if case .failure = result {
+                logger.error("The page could not be told about the click")
+            }
+        }
+    }
+
+    func handle(_ message: NotificationMessage, from frame: WKFrameInfo) async -> String? {
+        switch message {
+        case .requestPermission:
+            return await notifier.requestPermission().rawValue
+        case .show(let notification):
+            logger.info("Google Chat requested a notification")
+            remember(notification.identifier, frame: frame)
+            await notifier.show(notification)
+        case .close(let identifier):
+            frames.removeAll { $0.identifier == identifier }
+            notifier.remove(identifier: identifier)
+        }
+        return nil
+    }
+
+    private func remember(_ identifier: String, frame: WKFrameInfo) {
+        frames.removeAll { $0.identifier == identifier }
+        frames.append((identifier, frame))
+        if frames.count > 200 {
+            frames.removeFirst()
+        }
+    }
+}
+
+extension NotificationBridge: WKScriptMessageHandlerWithReply {
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) async -> (Any?, String?) {
+        let origin = message.frameInfo.securityOrigin
+        guard GoogleHosts.mayNotify(scheme: origin.protocol, host: origin.host) else {
+            return (nil, "Not allowed")
+        }
+        guard let parsed = NotificationMessage(body: message.body) else {
+            return (nil, "Invalid message")
+        }
+        return (await handle(parsed, from: message.frameInfo), nil)
+    }
+}
