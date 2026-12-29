@@ -9,6 +9,8 @@ final class SessionMonitor {
 
     struct Actions {
         var check: @MainActor () async -> SignInCheck.Outcome
+        /// Whether Google Chat shows an alert that can mean the end of the session.
+        var hasAlert: @MainActor () async -> Bool
         /// Whether the window is visible and focused.
         var isUserLooking: @MainActor () -> Bool
         var reload: @MainActor () -> Void
@@ -21,8 +23,11 @@ final class SessionMonitor {
     static let disconnectInterval = Duration.seconds(60)
     static let backgroundInterval = Duration.seconds(5 * 60)
     static let signInDelay = Duration.seconds(5)
-    /// A page starts with the normal icon before it knows whether it is connected.
+    static let alertInterval = Duration.seconds(10)
+    /// After the sign-in page, the normal icon means that the user signed in.
     static let connectedDelay = Duration.seconds(5)
+    /// Otherwise the page can show its normal icon for a while without a session.
+    static let unconfirmedConnectedDelay = Duration.seconds(120)
 
     private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "session")
     private let actions: Actions
@@ -32,6 +37,13 @@ final class SessionMonitor {
     private var wasOpen = false
     private var hasReloaded = false
     private var hasNotified = false
+    /// The sign-in page was open since the last expiry.
+    private var cameFromSignIn = false
+    /// The last look at the page found no alert, or the page is new.
+    private var hadNoAlert = true
+    /// The alert appeared while the user was not looking, so no click caused it.
+    private var alertCameByItself = false
+    private var alertTask: Task<Void, Never>?
     private var backgroundTask: Task<Void, Never>?
     private var disconnectTask: Task<Void, Never>?
     private var connectedTask: Task<Void, Never>?
@@ -45,11 +57,17 @@ final class SessionMonitor {
         backgroundTask = repeating(every: Self.backgroundInterval, after: Self.backgroundInterval) {
             [weak self] in await self?.checkInBackground()
         }
+        alertTask = repeating(every: Self.alertInterval, after: Self.alertInterval) {
+            [weak self] in await self?.lookForAlert()
+        }
     }
 
     /// Call this when the main window shows a new page.
     func pageChanged(to newPage: Page) {
+        if newPage == .signIn { cameFromSignIn = true }
         page = newPage
+        hadNoAlert = true
+        alertCameByItself = false
         iconChanged(to: .unknown)
         signInTask?.cancel()
         switch newPage {
@@ -75,8 +93,14 @@ final class SessionMonitor {
                 [weak self] in await self?.check(because: .disconnected)
             }
         } else if newIcon.isConnected, !wasConnected {
-            connectedTask = after(Self.connectedDelay) { [weak self] in self?.connected() }
+            waitUntilConnected()
         }
+    }
+
+    private func waitUntilConnected() {
+        let delay = cameFromSignIn ? Self.connectedDelay : Self.unconfirmedConnectedDelay
+        connectedTask?.cancel()
+        connectedTask = after(delay) { [weak self] in self?.connected() }
     }
 
     /// Call this when the user signs out, so that it is not reported as an expiry.
@@ -105,8 +129,38 @@ final class SessionMonitor {
             Sign-in check: \(String(describing: outcome.result), privacy: .public) \
             (\(outcome.detail, privacy: .public))
             """)
-        guard outcome.result == .signedOut, applies(reason), !hasReloaded else { return }
+        guard outcome.result == .signedOut, applies(reason) else { return }
+        expired()
+    }
+
+    /// Google can end a session and still deliver the page, so that only the alert shows it.
+    /// An alert counts when it is there twice and no click of the user can be its cause.
+    private func lookForAlert() async {
+        guard page == .chat else { return }
+        let hasAlert = await actions.hasAlert()
+        guard page == .chat else { return }
+        guard hasAlert else {
+            // Google Chat closes its alert when the session is valid again.
+            if !hadNoAlert, icon.isConnected { waitUntilConnected() }
+            hadNoAlert = true
+            alertCameByItself = false
+            return
+        }
+        connectedTask?.cancel()
+        let isNew = hadNoAlert
+        hadNoAlert = false
+        if isNew {
+            alertCameByItself = !actions.isUserLooking()
+        } else if icon == .disconnected || (alertCameByItself && !actions.isUserLooking()) {
+            if !hasReloaded { logger.notice("Google Chat shows its sign-out alert") }
+            expired()
+        }
+    }
+
+    private func expired() {
+        guard !hasReloaded else { return }
         hasReloaded = true
+        cameFromSignIn = false
         logger.notice("Session expired; reloading")
         notifyOnce()
         actions.reload()

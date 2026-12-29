@@ -185,6 +185,10 @@ final class ChatWindowController: NSWindowController {
                     cookies: await store.allCookies(), userAgent: SafariUserAgent.full
                 )
             },
+            hasAlert: { [weak self] in
+                guard let webView = self?.webView else { return false }
+                return await PageAlert.isShown(in: webView)
+            },
             isUserLooking: { [weak self] in
                 guard let window = self?.window else { return false }
                 return NSApp.isActive && window.isVisible && window.isKeyWindow

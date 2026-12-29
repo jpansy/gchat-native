@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 @testable import GChatNative
 
 @Suite struct SignInCheckTests {
@@ -75,6 +76,7 @@ import Testing
         let clock = TestClock()
         var result = SignInCheck.Result.signedOut
         var isLooking = false
+        var hasAlert = false
         var duringCheck: () -> Void = {}
         var checks = 0, reloads = 0, notifications = 0, clears = 0
         lazy var monitor = SessionMonitor(actions: .init(
@@ -83,6 +85,7 @@ import Testing
                 duringCheck()
                 return .init(result: result, detail: "test")
             },
+            hasAlert: { [unowned self] in hasAlert },
             isUserLooking: { [unowned self] in isLooking },
             reload: { [unowned self] in reloads += 1 },
             showSignedOut: { [unowned self] in notifications += 1 },
@@ -147,6 +150,64 @@ import Testing
         world.monitor.iconChanged(to: .disconnected)
         await world.clock.advance(30)
         #expect(world.reloads == 2 && world.notifications == 2)
+    }
+
+    @Test func reportsAnAlertThatAppearsInTheBackground() async {
+        world.result = .signedIn
+        await world.open()
+        world.hasAlert = true
+        await world.clock.advance(10)
+        #expect(world.reloads == 0)
+        await world.clock.advance(10)
+        #expect(world.reloads == 1 && world.notifications == 1)
+
+        // The page comes back without a session and looks normal until its alert returns.
+        world.hasAlert = false
+        world.monitor.pageChanged(to: .chat)
+        world.monitor.iconChanged(to: .none)
+        await world.clock.advance(30)
+        world.hasAlert = true
+        await world.clock.advance(300)
+        #expect(world.reloads == 1 && world.notifications == 1 && world.clears == 0)
+    }
+
+    @Test func forgetsTheExpiryWhenThePageStaysConnected() async {
+        await world.open()
+        world.hasAlert = true
+        await world.clock.advance(20)
+        world.hasAlert = false
+        world.monitor.pageChanged(to: .chat)
+        world.monitor.iconChanged(to: .none)
+        await world.clock.advance(119)
+        #expect(world.clears == 0)
+        await world.clock.advance(1)
+        #expect(world.clears == 1)
+    }
+
+    @Test func forgetsTheExpiryWhenTheAlertCloses() async {
+        await world.open()
+        world.hasAlert = true
+        await world.clock.advance(40)
+        #expect(world.notifications == 1 && world.clears == 0)
+        world.hasAlert = false
+        await world.clock.advance(130)
+        #expect(world.clears == 1)
+    }
+
+    @Test func ignoresAnAlertThatTheUserCanHaveCaused() async {
+        world.result = .signedIn
+        world.isLooking = true
+        await world.open()
+        world.hasAlert = true
+        await world.clock.advance(30)
+        world.isLooking = false
+        await world.clock.advance(60)
+        #expect(world.reloads == 0 && world.notifications == 0)
+
+        // Together with a lost connection it is the end of the session.
+        world.monitor.iconChanged(to: .disconnected)
+        await world.clock.advance(10)
+        #expect(world.reloads == 1 && world.notifications == 1)
     }
 
     @Test func keepsThePageWhenItReconnectsDuringTheCheck() async {
@@ -215,5 +276,23 @@ import Testing
         world.monitor.pageChanged(to: .signIn)
         await world.clock.advance(10)
         #expect(world.notifications == 0)
+    }
+}
+
+@MainActor
+@Suite struct PageAlertTests {
+    @Test(arguments: [
+        ("<div role=alertdialog aria-modal=true>Sitzung<button>Anmelden</button></div>", true),
+        ("<div role=alertdialog aria-modal=true>Delete?<button>No</button><button>Yes</button></div>", false),
+        ("<div role=alertdialog aria-modal=true>Name<input><button>OK</button></div>", false),
+        ("<div role=alertdialog aria-modal=true style='display:none'>x<button>OK</button></div>", false),
+        ("<div role=dialog aria-modal=true>Settings<button>Close</button></div>", false),
+        ("<p>Message</p>", false),
+    ])
+    func recognizesTheStructure(html: String, isAlert: Bool) async throws {
+        let webView = WKWebView(frame: .init(x: 0, y: 0, width: 400, height: 300))
+        webView.loadHTMLString(html, baseURL: GoogleHosts.chatURL)
+        for _ in 0..<100 where webView.isLoading { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(await PageAlert.isShown(in: webView) == isAlert)
     }
 }
