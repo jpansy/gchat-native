@@ -5,7 +5,7 @@
 	<key>SUFeedURL</key>
 	<string>https://jpansy.github.io/gchat-native/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string></string>
+	<string>cXfa3N80aWMfbQ1s5ZWxFRACxZf0I0cQaol0AKJjV3M=</string>
 	<key>SURequireSignedFeed</key>
 	<true/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
