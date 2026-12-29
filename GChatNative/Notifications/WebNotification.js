@@ -13,13 +13,25 @@ function (handlerName, initialPermission, allowedHosts) {
   // A failed message must not cause an unhandled rejection in the page.
   const send = (message) => handler.postMessage(message).catch(() => null);
 
+  // Report the first use of each API, to find out why notifications are missing.
+  const reported = new Set();
+  const report = (api) => {
+    if (reported.has(api)) return;
+    reported.add(api);
+    send({ type: "used", api });
+  };
+
   class Notification extends EventTarget {
     #identifier;
 
-    static get permission() { return permission; }
+    static get permission() {
+      report("permission");
+      return permission;
+    }
     static get maxActions() { return 0; }
 
     static async requestPermission(callback) {
+      report("requestPermission");
       permission = (await send({ type: "requestPermission" })) ?? permission;
       if (typeof callback === "function") callback(permission);
       return permission;
@@ -28,6 +40,7 @@ function (handlerName, initialPermission, allowedHosts) {
     constructor(title, options = {}) {
       if (arguments.length === 0) throw new TypeError("Not enough arguments");
       super();
+      report("Notification");
       options = options ?? {};
       this.title = String(title);
       this.body = String(options.body ?? "");
@@ -84,6 +97,7 @@ function (handlerName, initialPermission, allowedHosts) {
     const query = permissions.query.bind(permissions);
     permissions.query = (descriptor) => {
       if (descriptor?.name !== "notifications") return query(descriptor);
+      report("permissions.query");
       const status = new EventTarget();
       status.name = "notifications";
       status.onchange = null;
@@ -96,6 +110,7 @@ function (handlerName, initialPermission, allowedHosts) {
 
   if (window.ServiceWorkerRegistration) {
     ServiceWorkerRegistration.prototype.showNotification = async function (title, options) {
+      report("showNotification");
       new Notification(title, options);
     };
   }

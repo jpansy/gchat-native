@@ -29,7 +29,7 @@ final class NotificationBridge: NSObject {
         let permission = await notifier.permission()
         guard permission != installedPermission else { return }
         installedPermission = permission
-        logger.info("Notification permission: \(permission.rawValue, privacy: .public)")
+        logger.notice("Notification permission: \(permission.rawValue, privacy: .public)")
         controller.removeAllUserScripts()
         controller.addUserScript(Self.makeUserScript(permission: permission))
     }
@@ -70,12 +70,14 @@ final class NotificationBridge: NSObject {
         case .requestPermission:
             return await notifier.requestPermission().rawValue
         case .show(let notification):
-            logger.info("Google Chat requested a notification")
+            logger.notice("Google Chat requested a notification")
             remember(notification.identifier, frame: frame)
             await notifier.show(notification)
         case .close(let identifier):
             frames.removeAll { $0.identifier == identifier }
             notifier.remove(identifier: identifier)
+        case .used(let api):
+            logger.notice("Google Chat used \(api.rawValue, privacy: .public)")
         }
         return nil
     }

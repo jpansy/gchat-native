@@ -43,5 +43,6 @@ import Testing
         #expect(NotificationMessage(body: ["type": "unknown"]) == nil)
         #expect(NotificationMessage(body: ["type": "show", "title": "No identifier"]) == nil)
         #expect(NotificationMessage(body: ["type": "close"]) == nil)
+        #expect(NotificationMessage(body: ["type": "used", "api": "anything else"]) == nil)
     }
 }

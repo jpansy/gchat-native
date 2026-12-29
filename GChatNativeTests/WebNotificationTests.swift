@@ -9,12 +9,17 @@ import WebKit
 @Suite struct WebNotificationTests {
     final class Recorder: NSObject, WKScriptMessageHandlerWithReply {
         var messages: [NotificationMessage] = []
+        var usedAPIs: [NotificationAPI] = []
 
         func userContentController(
             _ controller: WKUserContentController, didReceive message: WKScriptMessage
         ) async -> (Any?, String?) {
             guard let parsed = NotificationMessage(body: message.body) else { return (nil, "Invalid") }
-            messages.append(parsed)
+            if case .used(let api) = parsed {
+                usedAPIs.append(api)
+            } else {
+                messages.append(parsed)
+            }
             return (parsed == .requestPermission ? "granted" : nil, nil)
         }
     }
@@ -115,6 +120,17 @@ import WebKit
             """, in: webView)
         #expect(failed as? Bool == true)
         #expect(recorder.messages.isEmpty)
+    }
+
+    @Test func reportsEachUsedAPIOnce() async throws {
+        let webView = try await page()
+        _ = try await run("""
+            Notification.permission;
+            Notification.permission;
+            await navigator.permissions.query({ name: "notifications" });
+            await Notification.requestPermission();
+            """, in: webView)
+        #expect(recorder.usedAPIs == [.permission, .permissionsQuery, .requestPermission])
     }
 
     @Test func leavesSignInPagesUnchanged() async throws {

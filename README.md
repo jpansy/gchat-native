@@ -55,7 +55,7 @@ Choose **Help > Send Test Notification**. If nothing appears, allow
 notifications for gchat-native in System Settings. If the test works but
 messages do not, turn on notifications in Google Chat's own settings.
 
-The app logs when Google Chat requests a notification, without its content:
+The app logs when Google Chat uses the notification APIs, without any content:
 
 ```bash
 log stream --level debug --predicate 'subsystem == "io.github.jpansy.gchat-native"'

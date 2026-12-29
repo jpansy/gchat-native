@@ -5,6 +5,8 @@ enum NotificationMessage: Equatable {
     case requestPermission
     case show(ChatNotification)
     case close(identifier: String)
+    /// The page used one of the notification APIs for the first time.
+    case used(NotificationAPI)
 
     init?(body: Any) {
         guard let body = body as? [String: Any], let type = body["type"] as? String else {
@@ -19,10 +21,20 @@ enum NotificationMessage: Equatable {
         case "close":
             guard let identifier = body["identifier"] as? String else { return nil }
             self = .close(identifier: identifier)
+        case "used":
+            guard let api = (body["api"] as? String).flatMap(NotificationAPI.init) else { return nil }
+            self = .used(api)
         default:
             return nil
         }
     }
+}
+
+enum NotificationAPI: String {
+    case permission, requestPermission
+    case permissionsQuery = "permissions.query"
+    case notification = "Notification"
+    case showNotification
 }
 
 struct ChatNotification: Equatable {
