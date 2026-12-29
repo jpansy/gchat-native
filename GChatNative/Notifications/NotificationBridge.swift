@@ -12,17 +12,26 @@ final class NotificationBridge: NSObject {
 
     private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "notifications")
     private let notifier: SystemNotifier
+    private let otherScripts: [WKUserScript]
     private(set) var permission = WebNotificationPermission.default
     /// The frames that created notifications, needed to report a click.
     private var frames: [(identifier: String, frame: WKFrameInfo)] = []
 
-    init(notifier: SystemNotifier) {
+    init(notifier: SystemNotifier, otherScripts: [WKUserScript] = []) {
         self.notifier = notifier
+        self.otherScripts = otherScripts
     }
 
     func install(in controller: WKUserContentController) {
         controller.addScriptMessageHandler(self, contentWorld: .page, name: Self.handlerName)
+        addUserScripts(to: controller)
+    }
+
+    /// Scripts can only be removed all at once, so the others are added again too.
+    private func addUserScripts(to controller: WKUserContentController) {
+        controller.removeAllUserScripts()
         controller.addUserScript(Self.makeUserScript(permission: permission))
+        otherScripts.forEach(controller.addUserScript)
     }
 
     func refreshPermission(in controller: WKUserContentController) async {
@@ -30,8 +39,7 @@ final class NotificationBridge: NSObject {
         guard current != permission else { return }
         permission = current
         logger.notice("Notification permission: \(current.rawValue, privacy: .public)")
-        controller.removeAllUserScripts()
-        controller.addUserScript(Self.makeUserScript(permission: permission))
+        addUserScripts(to: controller)
     }
 
     static func makeUserScript(permission: WebNotificationPermission) -> WKUserScript {

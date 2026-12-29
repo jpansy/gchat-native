@@ -154,7 +154,9 @@ import WebKit
             await navigator.permissions.query({ name: "notifications" });
             await Notification.requestPermission();
             """, in: webView)
-        #expect(recorder.usedAPIs == [.permission, .permissionsQuery, .requestPermission])
+        // Each report is handled by its own task, so the order can differ.
+        #expect(recorder.usedAPIs.count == 3)
+        #expect(Set(recorder.usedAPIs) == [.permission, .permissionsQuery, .requestPermission])
     }
 
     @Test func leavesSignInPagesUnchanged() async throws {

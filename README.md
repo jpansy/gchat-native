@@ -12,7 +12,10 @@ download yet; you can build it from source.
 
 - Google Chat runs in its own window, and you stay signed in between launches.
 - Messages appear as macOS notifications while the app is running, even when
-  its window is closed. Clicking a notification opens the window.
+  its window is closed. Clicking a notification opens the
+  conversation.
+- The Dock icon shows a dot when Google Chat shows one on its page icon. Google
+  Chat does not do that for every unread message.
 - The app uses one Google account at a time.
 
 The app shows Google Chat in the system web view and identifies itself as

@@ -28,7 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             reason: "Receiving chat messages"
         )
 
-        let chatWindow = ChatWindowController(notifier: notifier)
+        let chatWindow = ChatWindowController(
+            notifier: notifier,
+            onUnreadChange: { NSApp.dockTile.badgeLabel = $0 == .unread ? "•" : nil }
+        )
         self.chatWindow = chatWindow
         notifier.onClick = { [weak chatWindow] identifier in
             chatWindow?.show()

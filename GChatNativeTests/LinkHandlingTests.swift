@@ -10,9 +10,9 @@ import WebKit
 
     private func click(_ link: String) async throws -> (opened: [String], page: String?) {
         let opened = Opened()
-        let window = ChatWindowController(notifier: SystemNotifier(), dataStore: .nonPersistent()) {
+        let window = ChatWindowController(notifier: SystemNotifier(), dataStore: .nonPersistent(), openExternally: {
             opened.urls.append($0.absoluteString)
-        }
+        })
         window.webView.loadHTMLString(link, baseURL: URL(string: "https://chat.google.com/room/AAA"))
         let isReady = "document.readyState === 'complete' && document.links.length > 0"
         for _ in 0..<100 {

@@ -11,6 +11,7 @@ final class ChatWindowController: NSWindowController {
     let webView: WKWebView
     private let openExternally: (URL) -> Void
     private let bridge: NotificationBridge
+    private let pageIcon: PageIconMonitor
     private var signInRedirect = SignInRedirect()
     private let hintBar = HintBar()
     private let hintPolicy = NotificationHintPolicy()
@@ -18,13 +19,18 @@ final class ChatWindowController: NSWindowController {
     init(
         notifier: SystemNotifier,
         dataStore: WKWebsiteDataStore = .default(),
-        openExternally: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
+        openExternally: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
+        onUnreadChange: @escaping (UnreadState) -> Void = { _ in }
     ) {
         self.openExternally = openExternally
         let configuration = Self.makeConfiguration()
         configuration.websiteDataStore = dataStore
-        bridge = NotificationBridge(notifier: notifier)
+        bridge = NotificationBridge(
+            notifier: notifier, otherScripts: [PageIconMonitor.userScript]
+        )
         bridge.install(in: configuration.userContentController)
+        pageIcon = PageIconMonitor(onChange: onUnreadChange)
+        pageIcon.install(in: configuration.userContentController)
         webView = WKWebView(frame: .zero, configuration: configuration)
         #if DEBUG
         webView.isInspectable = true
@@ -214,6 +220,13 @@ extension ChatWindowController: WKNavigationDelegate {
         case .app(let address): webView.load(URLRequest(url: address))
         case .external: openExternally(url)
         case .ignore: Self.logger.notice("Ignored a link of an unsupported type")
+        }
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        // Google Chat reports its state again once it has loaded.
+        if !GoogleHosts.isChat(webView.url) {
+            pageIcon.reset()
         }
     }
 
