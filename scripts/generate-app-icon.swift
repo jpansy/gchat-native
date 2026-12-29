@@ -22,15 +22,21 @@ func rounded(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
     CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
 }
 
+/// Core Graphics does not scale shadows with the drawing.
+func setShadow(in context: CGContext, y: CGFloat, blur: CGFloat, color: CGColor) {
+    let scale = context.ctm.a
+    context.setShadow(offset: CGSize(width: 0, height: y * scale), blur: blur * scale, color: color)
+}
+
 /// Draws on a 1024 point canvas with the origin at the bottom left.
 func draw(in context: CGContext) {
     let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
     let tile = rounded(CGRect(x: 100, y: 100, width: 824, height: 824), 185)
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: -10), blur: 24, color: color(0x000000, 0.3))
+    setShadow(in: context, y: -10, blur: 24, color: color(0x000000, 0.3))
     context.addPath(tile)
-    context.setFillColor(color(0x5B2A6E))
+    context.setFillColor(color(0xFFFFFF))
     context.fillPath()
     context.restoreGState()
 
@@ -39,16 +45,21 @@ func draw(in context: CGContext) {
     context.clip()
     let gradient = CGGradient(
         colorsSpace: sRGB,
-        colors: [color(0xFF8A5C), color(0xC7466F), color(0x4A2370)] as CFArray,
-        locations: [0, 0.5, 1]
+        colors: [color(0xFFFFFF), color(0xF1F4F2)] as CFArray,
+        locations: [0, 1]
     )!
     context.drawLinearGradient(
-        gradient, start: CGPoint(x: 160, y: 924), end: CGPoint(x: 864, y: 100), options: []
+        gradient, start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: []
     )
+    // Keeps the edge visible on a white background. Half of the line is clipped.
+    context.addPath(tile)
+    context.setStrokeColor(color(0x0B3D24, 0.16))
+    context.setLineWidth(8)
+    context.strokePath()
     context.restoreGState()
 
     // Window with a speech bubble tail
-    let body = CGRect(x: 232, y: 350, width: 560, height: 400)
+    let body = CGRect(x: 212, y: 350, width: 600, height: 420)
     let tail = CGMutablePath()
     tail.move(to: CGPoint(x: 570, y: 370))
     tail.addLine(to: CGPoint(x: 712, y: 370))
@@ -56,30 +67,41 @@ func draw(in context: CGContext) {
     tail.closeSubpath()
     let window = rounded(body, 72).union(tail)
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: -14), blur: 40, color: color(0x2A0F3F, 0.45))
+    setShadow(in: context, y: -10, blur: 28, color: color(0x0B3D24, 0.28))
     context.addPath(window)
-    context.setFillColor(color(0xFFF8F3))
+    context.setFillColor(color(0x148A4A))
     context.fillPath()
+    context.restoreGState()
+
+    context.saveGState()
+    context.addPath(window)
+    context.clip()
+    let green = CGGradient(
+        colorsSpace: sRGB, colors: [color(0x35C274), color(0x148A4A)] as CFArray, locations: [0, 1]
+    )!
+    context.drawLinearGradient(
+        green, start: CGPoint(x: 512, y: 750), end: CGPoint(x: 512, y: 238), options: []
+    )
     context.restoreGState()
 
     // Title bar
     context.saveGState()
     context.addPath(window)
     context.clip()
-    context.setFillColor(color(0xF3DCD5))
-    context.fill(CGRect(x: 232, y: 650, width: 560, height: 100))
+    context.setFillColor(color(0x0B6B38))
+    context.fill(CGRect(x: 212, y: 662, width: 600, height: 108))
     context.restoreGState()
-    context.setFillColor(color(0x4A2370))
-    for x in [300, 356, 412] {
-        context.fillEllipse(in: CGRect(x: x - 17, y: 683, width: 34, height: 34))
+    context.setFillColor(color(0xFFFFFF))
+    for x in [286, 344, 402] {
+        context.fillEllipse(in: CGRect(x: x - 17, y: 699, width: 34, height: 34))
     }
 
     // Two lines of text
-    context.setFillColor(color(0xC7466F))
-    context.addPath(rounded(CGRect(x: 300, y: 540, width: 424, height: 44), 22))
+    context.setFillColor(color(0xFFFFFF))
+    context.addPath(rounded(CGRect(x: 280, y: 548, width: 464, height: 48), 24))
     context.fillPath()
-    context.setFillColor(color(0xE9A493))
-    context.addPath(rounded(CGRect(x: 300, y: 444, width: 270, height: 44), 22))
+    context.setFillColor(color(0xFFFFFF, 0.72))
+    context.addPath(rounded(CGRect(x: 280, y: 446, width: 300, height: 48), 24))
     context.fillPath()
 }
 
