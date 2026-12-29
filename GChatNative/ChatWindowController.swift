@@ -11,6 +11,8 @@ final class ChatWindowController: NSWindowController {
     private let webView: WKWebView
     private let bridge: NotificationBridge
     private var signInRedirect = SignInRedirect()
+    private let hintBar = HintBar()
+    private let hintPolicy = NotificationHintPolicy()
 
     init(notifier: SystemNotifier) {
         let configuration = Self.makeConfiguration()
@@ -30,7 +32,8 @@ final class ChatWindowController: NSWindowController {
         window.title = AppInfo.name
         window.contentMinSize = NSSize(width: 480, height: 400)
         window.isReleasedWhenClosed = false
-        window.contentView = webView
+        hintBar.isHidden = true
+        window.contentView = Self.makeContentView(hintBar: hintBar, webView: webView)
         window.center()
         window.setFrameAutosaveName("ChatWindow")
 
@@ -42,6 +45,19 @@ final class ChatWindowController: NSWindowController {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    private static func makeContentView(hintBar: NSView, webView: NSView) -> NSView {
+        let stack = NSStackView(views: [hintBar, webView])
+        stack.orientation = .vertical
+        stack.spacing = 0
+        stack.distribution = .fill
+        webView.setContentHuggingPriority(.init(1), for: .vertical)
+        NSLayoutConstraint.activate([
+            hintBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            webView.widthAnchor.constraint(equalTo: stack.widthAnchor),
+        ])
+        return stack
     }
 
     static func makeConfiguration() -> WKWebViewConfiguration {
@@ -80,7 +96,36 @@ final class ChatWindowController: NSWindowController {
 
     func refreshNotificationPermission() async {
         await bridge.refreshPermission(in: webView.configuration.userContentController)
+        hintPolicy.permissionChanged(to: bridge.permission)
+        updateHint()
     }
+
+    private func updateHint() {
+        let hint = hintPolicy.hint(
+            permission: bridge.permission,
+            isGoogleChatLoaded: webView.url?.host() == GoogleHosts.chatURL.host()
+        )
+        guard let hint else {
+            hintBar.isHidden = true
+            return
+        }
+        let opensSettings = hint == .systemPermission
+        hintBar.configure(
+            text: hint.text,
+            actionTitle: opensSettings ? "Open Notification Settings" : nil,
+            onAction: opensSettings ? { NSWorkspace.shared.open(Self.notificationSettingsURL) } : nil,
+            onDismiss: { [weak self] in
+                self?.hintPolicy.dismiss(hint)
+                self?.updateHint()
+            }
+        )
+        hintBar.isHidden = false
+    }
+
+    private static let notificationSettingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+            + "?id=\(Bundle.main.bundleIdentifier ?? "")"
+    )!
 
     func notificationClicked(_ identifier: String) {
         bridge.dispatchClick(identifier, in: webView)
@@ -147,6 +192,7 @@ extension ChatWindowController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         signInRedirect.didLoad(webView.url)
+        updateHint()
     }
 
     func webView(

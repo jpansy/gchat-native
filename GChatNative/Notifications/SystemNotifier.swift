@@ -50,7 +50,7 @@ final class SystemNotifier: NSObject {
         )
         do {
             try await UNUserNotificationCenter.current().add(request)
-            logger.notice("Notification handed to macOS")
+            logger.notice("Notification handed to macOS, silent: \(notification.isSilent, privacy: .public)")
         } catch {
             logger.error("Notification failed: \(error.localizedDescription, privacy: .public)")
         }

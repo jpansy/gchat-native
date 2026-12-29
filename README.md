@@ -73,7 +73,9 @@ keychain, under the account `gchat-native`. Its public key is `SUPublicEDKey` in
 
 Choose **Help > Send Test Notification**. If nothing appears, allow
 notifications for gchat-native in System Settings. If the test works but
-messages do not, turn on notifications in Google Chat's own settings.
+messages do not, click **Settings** at the top right of Google Chat and turn on
+**Allow chat notifications**. The chat window also shows a hint about both, until
+you dismiss it.
 
 The app logs when Google Chat uses the notification APIs, without any content:
 
