@@ -7,5 +7,8 @@ enum AppInfo {
         Unofficial app. Not affiliated with or endorsed by Google. \
         Google Chat is a trademark of Google LLC.
         """
-    static let logSubsystem = "io.github.jpansy.gchat-native"
+    /// The unit tests run inside the app.
+    static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    /// Tests use another name, so that the log of the app shows only real use.
+    static let logSubsystem = "io.github.jpansy.gchat-native" + (isRunningTests ? ".tests" : "")
 }

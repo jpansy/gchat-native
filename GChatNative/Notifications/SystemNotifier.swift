@@ -6,6 +6,7 @@ import UserNotifications
 final class SystemNotifier: NSObject {
     private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "notifications")
     private let launchLogger = Logger(subsystem: AppInfo.logSubsystem, category: "launch")
+    private let center: any NotificationCenterAccess
     private var pendingClick: String?
 
     /// Whether the chat window has been open since the app started.
@@ -21,12 +22,16 @@ final class SystemNotifier: NSObject {
         }
     }
 
+    init(center: any NotificationCenterAccess = MacNotificationCenter()) {
+        self.center = center
+    }
+
     func activate() {
-        UNUserNotificationCenter.current().delegate = self
+        center.setDelegate(self)
     }
 
     func permission() async -> WebNotificationPermission {
-        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        switch await center.authorizationStatus() {
         case .authorized, .provisional: .granted
         case .denied: .denied
         default: .default
@@ -36,8 +41,7 @@ final class SystemNotifier: NSObject {
     /// macOS asks the user once. Later calls return the saved answer.
     func requestPermission() async -> WebNotificationPermission {
         do {
-            _ = try await UNUserNotificationCenter.current()
-                .requestAuthorization(options: [.alert, .sound, .badge])
+            try await center.requestAuthorization()
         } catch {
             logger.error("Permission request failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -53,7 +57,7 @@ final class SystemNotifier: NSObject {
             identifier: notification.identifier, content: content, trigger: nil
         )
         do {
-            try await UNUserNotificationCenter.current().add(request)
+            try await center.add(request)
             logger.notice("Notification handed to macOS, silent: \(notification.isSilent, privacy: .public)")
             if !hasShownWindow() {
                 launchLogger.notice("Notification handed to macOS before the window was ever shown")
@@ -64,11 +68,11 @@ final class SystemNotifier: NSObject {
     }
 
     func remove(identifier: String) {
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
+        center.removeDelivered(identifier: identifier)
     }
 
     func removeAll() {
-        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        center.removeAllDelivered()
     }
 
     private static let signedOutIdentifier = "signed-out"
@@ -97,7 +101,7 @@ final class SystemNotifier: NSObject {
         ))
     }
 
-    private func clicked(_ identifier: String) {
+    func clicked(_ identifier: String) {
         if let onClick {
             onClick(identifier)
         } else {

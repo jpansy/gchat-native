@@ -64,6 +64,10 @@ Run the tests:
 xcodebuild -project gchat-native.xcodeproj -scheme gchat-native -derivedDataPath build test
 ```
 
+Some tests start the whole app with a simulated Google Chat page from `SimulatedChat`. They
+need no network connection and no account, and open windows for a moment. They cannot
+notice when Google changes the real page. Then `SimulatedChat` has to be adapted too.
+
 GitHub runs the tests, an unsigned release build and a search for secrets on every pull
 request. All three must pass before a change is merged.
 

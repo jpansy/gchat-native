@@ -22,7 +22,8 @@ final class ChatWindowController: NSWindowController {
     private let isThingsInstalled: () -> Bool
     private var signInRedirect = SignInRedirect()
     private let hintBar = HintBar()
-    private let hintPolicy = NotificationHintPolicy()
+    private let hintPolicy: NotificationHintPolicy
+    private let edges: ChatWindowEdges
     /// Stays false after a start at login until the user opens the window.
     private(set) var hasBeenShown = false
     var onFirstShow: () -> Void = {}
@@ -53,8 +54,11 @@ final class ChatWindowController: NSWindowController {
         onDockDotChange: @escaping (Bool) -> Void = { _ in },
         isThingsInstalled: @escaping () -> Bool = {
             NSWorkspace.shared.urlForApplication(toOpen: URL(string: "things:///")!) != nil
-        }
+        },
+        edges: ChatWindowEdges = .init()
     ) {
+        self.edges = edges
+        hintPolicy = NotificationHintPolicy(defaults: defaults)
         self.startedAtLogin = startedAtLogin
         self.defaults = defaults
         self.isThingsInstalled = isThingsInstalled
@@ -150,13 +154,13 @@ final class ChatWindowController: NSWindowController {
         signInRedirect.reset()
         var request = URLRequest(url: chatURL)
         if isShowingLoadError { request.timeoutInterval = retryTimeout }
-        webView.load(request)
+        edges.load(webView, request)
     }
 
     func reload() {
         // After a failed load there is no usable page to reload.
         if !isShowingLoadError, webView.url?.scheme == "https" {
-            webView.reload()
+            edges.reload(webView)
         } else {
             loadChat()
         }
@@ -207,21 +211,19 @@ final class ChatWindowController: NSWindowController {
     private func makeSessionMonitor() -> SessionMonitor {
         let wasOpen = startedAtLogin && defaults.bool(forKey: Self.wasOpenKey)
         return SessionMonitor(wasOpen: wasOpen, actions: .init(
-            check: { [weak self] in
+            check: { [weak self, edges] in
                 guard let store = self?.webView.configuration.websiteDataStore.httpCookieStore else {
                     return .init(result: .unclear, detail: "window closed")
                 }
-                return await SignInCheck.run(
-                    cookies: await store.allCookies(), userAgent: SafariUserAgent.full
-                )
+                return await edges.checkSignIn(await store.allCookies(), SafariUserAgent.full)
             },
             hasAlert: { [weak self] in
                 guard let webView = self?.webView else { return false }
                 return await PageAlert.isShown(in: webView)
             },
             isUserLooking: { [weak self] in
-                guard let window = self?.window else { return false }
-                return NSApp.isActive && window.isVisible && window.isKeyWindow
+                guard let self, let window else { return false }
+                return edges.isUserLooking(window)
             },
             reload: { [weak self] in self?.reload() },
             showSignedOut: { [weak self] in
@@ -232,7 +234,8 @@ final class ChatWindowController: NSWindowController {
                 self?.isSignedOut = false
                 self?.notifier.removeSignedOut()
             },
-            rememberOpen: { [defaults] in defaults.set($0, forKey: Self.wasOpenKey) }
+            rememberOpen: { [defaults] in defaults.set($0, forKey: Self.wasOpenKey) },
+            sleep: { [edges] in try await edges.sleep($0) }
         ))
     }
 
@@ -327,7 +330,7 @@ extension ChatWindowController: WKNavigationDelegate {
         else { return .allow }
 
         if frame.isMainFrame, signInRedirect.shouldRedirect(from: url) {
-            webView.load(URLRequest(url: GoogleHosts.signInURL))
+            edges.load(webView, URLRequest(url: GoogleHosts.signInURL))
             return .cancel
         }
         // Pages load their own content without a click.
@@ -344,7 +347,7 @@ extension ChatWindowController: WKNavigationDelegate {
 
     private func open(_ url: URL, _ decision: LinkPolicy.Decision) {
         switch decision {
-        case .app(let address): webView.load(URLRequest(url: address))
+        case .app(let address): edges.load(webView, URLRequest(url: address))
         case .external: openExternally(url)
         case .ignore: Self.logger.notice("Ignored a link of an unsupported type")
         }
