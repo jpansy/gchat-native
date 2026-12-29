@@ -33,8 +33,10 @@ enum MainMenu {
             menu.addItem(item("Paste", #selector(NSText.paste), "v"))
             menu.addItem(item("Select All", #selector(NSText.selectAll), "a"))
             menu.addItem(.separator())
-            let send = item("Send to Things", #selector(AppDelegate.sendToThings), "t", target: target)
-            send.keyEquivalentModifierMask = [.control, .command]
+            let send = item(
+                "Add Selection to Things", #selector(AppDelegate.sendToThings), "t", target: target
+            )
+            send.keyEquivalentModifierMask = [.command, .shift]
             menu.addItem(send)
         }
 

@@ -16,7 +16,7 @@ final class ChatWebView: WKWebView {
               let index = menu.items.firstIndex(where: { $0.identifier == copy })
         else { return }
         let item = NSMenuItem(
-            title: "Send to Things", action: #selector(sendToThingsFromMenu), keyEquivalent: ""
+            title: "Add Selection to Things", action: #selector(sendToThingsFromMenu), keyEquivalent: ""
         )
         item.target = self
         menu.insertItem(item, at: index + 1)

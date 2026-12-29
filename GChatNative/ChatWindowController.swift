@@ -22,7 +22,11 @@ final class ChatWindowController: NSWindowController {
     init(
         notifier: SystemNotifier,
         dataStore: WKWebsiteDataStore = .default(),
-        openExternally: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
+        openExternally: @escaping (URL) -> Void = {
+            if !NSWorkspace.shared.open($0) {
+                logger.error("No app could open an address")
+            }
+        },
         onUnreadChange: @escaping (UnreadState) -> Void = { _ in },
         isThingsInstalled: @escaping () -> Bool = {
             NSWorkspace.shared.urlForApplication(toOpen: URL(string: "things:///")!) != nil
@@ -159,21 +163,12 @@ final class ChatWindowController: NSWindowController {
     var canSendToThings: Bool { selection.exists }
 
     func sendToThings() async {
-        guard let toDo = ThingsToDo(selection: await selection.text(in: webView), page: webView.url)
-        else { return }
+        guard let selection = await selection.read(in: webView) else { return }
         guard isThingsInstalled() else {
-            showThingsIsMissing()
+            Self.logger.error("Nothing sent to Things: no app opens its addresses")
             return
         }
-        openExternally(toDo.url)
-    }
-
-    private func showThingsIsMissing() {
-        guard let window else { return }
-        let alert = NSAlert()
-        alert.messageText = "Things is not installed"
-        alert.informativeText = "Send to Things needs the Things app from Cultured Code."
-        alert.beginSheetModal(for: window)
+        openExternally(ThingsToDo(selection: selection, page: webView.url).url)
     }
 
     func confirmSignOut() {

@@ -78,12 +78,13 @@ Links to other websites, Google Docs, Meet and attachments open in the default
 browser, and email addresses in the default mail app. Links to Google Chat
 conversations and all sign-in pages stay in the app. Other link types are ignored.
 
-## Send to Things
+## Things
 
-Select text in a conversation and choose **Edit > Send to Things** (⌃⌘T) or the same
-command in the context menu. The Quick Entry window of
-[Things](https://culturedcode.com/things/) opens with the text and a link to the
-conversation. Nothing is saved until you confirm it there.
+Select text in a message and choose **Edit > Add Selection to Things** (⇧⌘T) or the
+same command in the context menu. The Quick Entry window of
+[Things](https://culturedcode.com/things/) opens with the space, the sender and the
+start of the text as the title. The notes contain the text and a link to the
+message. Nothing is saved until you confirm it there.
 
 ## Troubleshooting notifications
 

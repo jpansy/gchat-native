@@ -1,54 +1,71 @@
 import Foundation
 
+/// Selected text and what the page says about its message.
+struct ChatSelection: Equatable {
+    var text: String
+    /// "space/<id>" or "dm/<id>"
+    var groupID: String?
+    var threadID: String?
+    var messageID: String?
+    var spaceName: String?
+    var sender: String?
+}
+
 /// A to-do for the Things app, made from selected text.
 struct ThingsToDo: Equatable {
-    /// The longest texts that Things accepts.
-    static let maximumTitleLength = 4_000
+    static let maximumTitleLength = 70
+    /// The longest notes that Things accepts.
     static let maximumNotesLength = 10_000
 
     let title: String
     let notes: String
 
-    /// Returns nil if there is no text.
-    init?(selection: String, page: URL?) {
-        let lines = selection.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let first = lines.firstIndex(where: { !$0.isEmpty }) else { return nil }
-
-        title = Self.shortened(lines[first], to: Self.maximumTitleLength)
-        let link = Self.link(to: page).absoluteString
-        let rest = lines[(first + 1)...].joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let separator = "\n\n"
-        let available = Self.maximumNotesLength - link.utf16.count - separator.utf16.count
-        notes = rest.isEmpty ? link : Self.shortened(rest, to: available) + separator + link
+    /// - Parameter page: The address of the window, used if the message is unknown.
+    init(selection: ChatSelection, page: URL?) {
+        title = Self.title(for: selection)
+        let link = Self.link(for: selection) ?? (page ?? GoogleHosts.chatURL).absoluteString
+        notes = Self.notes(text: selection.text, link: link)
     }
 
     /// Opens Quick Entry, where the user checks and saves the to-do.
     var url: URL {
-        // Encodes everything else, including "&", "+" and "#".
-        let allowed = CharacterSet(
-            charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
-        )
-        func encode(_ text: String) -> String {
-            text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
-        }
-        return URL(
-            string: "things:///add?title=\(encode(title))&notes=\(encode(notes))&show-quick-entry=true"
-        )!
+        URL(string: "things:///add?title=\(Self.encode(title))&notes=\(Self.encode(notes))"
+            + "&show-quick-entry=true")!
     }
 
-    /// The address of the open conversation, or of Google Chat if there is none.
-    static func link(to page: URL?) -> URL {
-        guard let page, GoogleHosts.isChat(page), page.pathComponents.count > 1,
-              var components = URLComponents(url: page, resolvingAgainstBaseURL: false)
-        else { return GoogleHosts.chatURL }
-        components.query = nil
-        components.fragment = nil
-        guard let url = components.url, url.absoluteString.utf16.count <= 1_000 else {
-            return GoogleHosts.chatURL
+    private static func title(for selection: ChatSelection) -> String {
+        let isDirectMessage = selection.groupID?.hasPrefix("dm/") == true
+        let source = [isDirectMessage ? nil : selection.spaceName, selection.sender]
+            .compactMap { $0.map(collapsed) }.filter { !$0.isEmpty }.joined(separator: " / ")
+        let parts = [source, collapsed(selection.text)].filter { !$0.isEmpty }
+        let title = "Chat: " + parts.joined(separator: " - ")
+
+        // A Character is what people see as one, so an emoji counts once.
+        guard title.count > maximumTitleLength else { return title }
+        return title.prefix(maximumTitleLength).trimmingCharacters(in: .whitespaces) + "..."
+    }
+
+    /// The address that Google Chat uses for "Copy link".
+    private static func link(for selection: ChatSelection) -> String? {
+        guard let group = selection.groupID?.split(separator: "/", maxSplits: 1), group.count == 2,
+              let thread = selection.threadID, !thread.isEmpty
+        else { return nil }
+        let kind: String
+        switch group[0] {
+        case "space": kind = "room"
+        case "dm": kind = "dm"
+        default: return nil
         }
-        return url
+        let ids = [String(group[1]), thread, selection.messageID ?? ""].filter { !$0.isEmpty }
+        return GoogleHosts.chatURL.absoluteString + ([kind] + ids.map(encode)).joined(separator: "/")
+    }
+
+    private static func notes(text: String, link: String) -> String {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return link }
+        let separator = "\n\n"
+        let available = maximumNotesLength - link.utf16.count - separator.utf16.count
+        return shortened(text, to: max(available, 1)) + separator + link
     }
 
     /// Counts UTF-16 units, the strictest way to count characters.
@@ -63,5 +80,17 @@ struct ThingsToDo: Equatable {
             end = text.index(after: end)
         }
         return text[..<end] + "…"
+    }
+
+    private static func collapsed(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// Encodes everything that has a meaning in an address.
+    private static func encode(_ text: String) -> String {
+        let allowed = CharacterSet(
+            charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()"
+        )
+        return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
     }
 }
