@@ -15,12 +15,17 @@ enum GoogleHosts {
         scheme == "https" && chat.contains(host)
     }
 
+    static func isChat(_ url: URL?) -> Bool {
+        guard let host = url?.host()?.lowercased() else { return false }
+        return url?.scheme == "https" && chat.contains(host)
+    }
+
     /// Google sends signed-out users to its product page, which has no sign-in.
     static func isProductPage(_ url: URL) -> Bool {
         url.scheme == "https" && url.host() == "workspace.google.com"
     }
 
-    static func isSignIn(_ url: URL) -> Bool {
-        url.scheme == "https" && url.host() == "accounts.google.com"
+    static func isSignIn(_ url: URL?) -> Bool {
+        url?.scheme == "https" && url?.host() == "accounts.google.com"
     }
 }

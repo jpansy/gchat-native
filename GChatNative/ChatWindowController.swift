@@ -8,14 +8,21 @@ import WebKit
 final class ChatWindowController: NSWindowController {
     private static let logger = Logger(subsystem: AppInfo.logSubsystem, category: "web")
 
-    private let webView: WKWebView
+    let webView: WKWebView
+    private let openExternally: (URL) -> Void
     private let bridge: NotificationBridge
     private var signInRedirect = SignInRedirect()
     private let hintBar = HintBar()
     private let hintPolicy = NotificationHintPolicy()
 
-    init(notifier: SystemNotifier) {
+    init(
+        notifier: SystemNotifier,
+        dataStore: WKWebsiteDataStore = .default(),
+        openExternally: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
+    ) {
+        self.openExternally = openExternally
         let configuration = Self.makeConfiguration()
+        configuration.websiteDataStore = dataStore
         bridge = NotificationBridge(notifier: notifier)
         bridge.install(in: configuration.userContentController)
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -182,12 +189,32 @@ extension ChatWindowController: WKNavigationDelegate {
     func webView(
         _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction
     ) async -> WKNavigationActionPolicy {
-        guard navigationAction.targetFrame?.isMainFrame == true,
-              let url = navigationAction.request.url,
-              signInRedirect.shouldRedirect(from: url)
+        // Requests for a new window continue in the UI delegate.
+        guard let frame = navigationAction.targetFrame, let url = navigationAction.request.url
         else { return .allow }
-        webView.load(URLRequest(url: GoogleHosts.signInURL))
+
+        if frame.isMainFrame, signInRedirect.shouldRedirect(from: url) {
+            webView.load(URLRequest(url: GoogleHosts.signInURL))
+            return .cancel
+        }
+        // Pages load their own content without a click.
+        guard navigationAction.navigationType == .linkActivated else { return .allow }
+        if !frame.isMainFrame, url.host() != nil, url.host() == frame.request.url?.host() {
+            return .allow
+        }
+
+        let decision = LinkPolicy.decision(for: url, from: webView.url, isNewWindow: false)
+        if decision == .app(url) { return .allow }
+        open(url, decision)
         return .cancel
+    }
+
+    private func open(_ url: URL, _ decision: LinkPolicy.Decision) {
+        switch decision {
+        case .app(let address): webView.load(URLRequest(url: address))
+        case .external: openExternally(url)
+        case .ignore: Self.logger.notice("Ignored a link of an unsupported type")
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -216,12 +243,9 @@ extension ChatWindowController: WKUIDelegate {
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        // Sign-in continues in the main window. Other new windows are not
-        // supported yet.
-        if let url = navigationAction.request.url, GoogleHosts.isSignIn(url) {
-            webView.load(navigationAction.request)
-        } else {
-            Self.logger.info("Ignored a request to open a new window")
+        // The app has only one window.
+        if let url = navigationAction.request.url {
+            open(url, LinkPolicy.decision(for: url, from: webView.url, isNewWindow: true))
         }
         return nil
     }

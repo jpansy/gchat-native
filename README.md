@@ -69,6 +69,12 @@ The updates are signed with a private key that stays in the maintainer's
 keychain, under the account `gchat-native`. Its public key is `SUPublicEDKey` in
 `Config/Info.plist`. Forks need their own key and feed address.
 
+## Links
+
+Links to other websites, Google Docs, Meet and attachments open in the default
+browser, and email addresses in the default mail app. Links to Google Chat
+conversations and all sign-in pages stay in the app. Other link types are ignored.
+
 ## Troubleshooting notifications
 
 Choose **Help > Send Test Notification**. If nothing appears, allow
