@@ -1,0 +1,19 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>gchat-native</title>
+        <sparkle:bundleIdentifier>io.github.jpansy.gchat-native</sparkle:bundleIdentifier>
+        <item>
+            <title>0.1.0</title>
+            <pubDate>Tue, 29 Dec 2026 20:46:01 +0100</pubDate>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/jpansy/gchat-native/releases/download/v0.1.0/gchat-native-0.1.0.dmg" length="1754413" type="application/octet-stream" sparkle:edSignature="3EIVQU6+v0ASIu9mFsV6w4qnBDmPDDUpi8n9sU9TXwMV9gTFQQlrG3v4uIw88QnwPTCn59ApbR/630+2kE6UAA=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: BQa1+DlQq/McG5jbDuZVnJ2zt7Q/g1dyuI53+fG6Rbs0Yv9R+3pPWJ+3v3KjyRVLNRacikp1eR3p3L+5m3+lAg==
+length: 1142
+-->
