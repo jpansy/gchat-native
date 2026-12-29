@@ -7,8 +7,7 @@ Native macOS wrapper for Google Chat
 
 ## Status
 
-Early prototype. It covers signing in and receiving notifications. There is no
-download yet; you can build it from source.
+Early version. Expect rough edges.
 
 - Google Chat runs in its own window, and you stay signed in between launches.
 - Messages appear as macOS notifications while the app is running, even when
@@ -17,8 +16,7 @@ download yet; you can build it from source.
 - The Dock icon shows a dot when Google Chat shows one on its page icon. Google
   Chat does not do that for every unread message.
 - When Google ends the session, a notification and a dot on the Dock icon tell
-  you to sign in again. While the window is in the background, the app checks this
-  every five minutes.
+  you to sign in again. It can take a few minutes until the app notices.
 - The app uses one Google account at a time.
 
 The app shows Google Chat in the system web view and identifies itself as
@@ -26,12 +24,16 @@ Safari, because Google can refuse sign-in from embedded web views. Google may
 change this at any time. Signing in with a passkey or security key is not
 supported.
 
-## Requirements
+## Install
 
-- macOS 14 or later, on Apple Silicon or Intel
-- Xcode 16 or later to build
+Download the DMG from the
+[latest release](https://github.com/jpansy/gchat-native/releases/latest), open it
+and drag gchat-native to the Applications folder. It needs macOS 14 or later and
+runs on Apple Silicon and Intel. The app can update itself.
 
 ## Build
+
+You need Xcode 16 or later.
 
 Open `gchat-native.xcodeproj` in Xcode and run the `gchat-native` scheme, or use
 the command line:
