@@ -33,16 +33,20 @@ dist="build/dist"
 
 if $unsigned; then
     identity="-"
+    # The hardened runtime only loads frameworks signed by the same team, which
+    # ad hoc signatures do not have.
     sign_options=()
 else
     [[ -z "$(git status --porcelain)" ]] || fail "commit your changes first"
+    [[ -n "$(plutil -extract SUPublicEDKey raw Config/Info.plist)" ]] \
+        || fail "SUPublicEDKey is empty in Config/Info.plist; see README.md"
     names="$(security find-identity -v -p codesigning \
         | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | sort -u)"
     identity="${SIGNING_IDENTITY:-$names}"
     [[ -n "$identity" ]] || fail "no valid Developer ID Application certificate found"
     [[ "$identity" != *$'\n'* ]] || fail "several certificates found; set SIGNING_IDENTITY"
     grep -qxF "$identity" <<< "$names" || fail "certificate not found: $identity"
-    sign_options=(--timestamp)
+    sign_options=(--timestamp --options runtime)
     # Find out now, not after the build.
     xcrun notarytool history --keychain-profile "$profile" > /dev/null \
         || fail "notarytool profile \"$profile\" does not work"
@@ -64,19 +68,33 @@ version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.pl
 dmg="$dist/$app_name-$version.dmg"
 if $unsigned; then dmg="$dist/$app_name-$version-unsigned.dmg"; fi
 
+if ! $unsigned && git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+    fail "version $version is already tagged; raise the version first"
+fi
+
 for arch in arm64 x86_64; do
     lipo "$app/Contents/MacOS/$app_name" -verify_arch "$arch" || fail "$arch is missing"
 done
 
 step "Signing the app"
-codesign --force --options runtime ${sign_options[@]+"${sign_options[@]}"} --sign "$identity" "$app"
+sign() {
+    codesign --force ${sign_options[@]+"${sign_options[@]}"} --sign "$identity" "$@"
+}
+# Nested code first, because each signature covers what is inside.
+sparkle="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
+sign --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc"
+sign "$sparkle/XPCServices/Installer.xpc"
+sign "$sparkle/Autoupdate"
+sign "$sparkle/Updater.app"
+sign "$app/Contents/Frameworks/Sparkle.framework"
+sign "$app"
 codesign --verify --deep --strict "$app"
 
 step "Creating the DMG"
 ln -s /Applications "$work/dmg/Applications"
 rm -f "$dmg"
 hdiutil create -quiet -volname "$app_name" -srcfolder "$work/dmg" -fs HFS+ -format UDZO "$dmg"
-codesign --force ${sign_options[@]+"${sign_options[@]}"} --sign "$identity" "$dmg"
+sign "$dmg"
 
 if ! $unsigned; then
     step "Notarizing (this can take a few minutes)"

@@ -2,11 +2,12 @@ import AppKit
 
 @MainActor
 enum MainMenu {
-    static func make(target: AppDelegate) -> NSMenu {
+    static func make(target: AppDelegate, updateItem: NSMenuItem) -> NSMenu {
         let main = NSMenu()
 
         add(to: main, title: AppInfo.name) { menu in
             menu.addItem(item("About \(AppInfo.name)", #selector(AppDelegate.showAbout), target: target))
+            menu.addItem(updateItem)
             menu.addItem(.separator())
             menu.addItem(item("Sign Out…", #selector(AppDelegate.signOut), target: target))
             menu.addItem(.separator())

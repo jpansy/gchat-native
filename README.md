@@ -59,6 +59,16 @@ script lists what it needs. To try it without an Apple developer account:
 scripts/release.sh --unsigned
 ```
 
+Updates are delivered through [Sparkle](https://sparkle-project.org). For each
+release, raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the project,
+because Sparkle compares the latter. After `scripts/release.sh`, run
+`scripts/appcast.sh` to add the DMG to the signed update list. Neither script
+uploads anything.
+
+The updates are signed with a private key that stays in the maintainer's
+keychain, under the account `gchat-native`. Its public key is `SUPublicEDKey` in
+`Config/Info.plist`. Forks need their own key and feed address.
+
 ## Troubleshooting notifications
 
 Choose **Help > Send Test Notification**. If nothing appears, allow
@@ -73,4 +83,5 @@ log stream --level debug --predicate 'subsystem == "io.github.jpansy.gchat-nativ
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The app includes Sparkle, see
+[its license](GChatNative/Licenses/Sparkle.txt).

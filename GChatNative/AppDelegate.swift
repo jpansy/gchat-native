@@ -3,6 +3,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let notifier = SystemNotifier()
+    private let updater = Updater()
     private var chatWindow: ChatWindowController?
     private var backgroundActivity: (any NSObjectProtocol)?
 
@@ -11,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = MainMenu.make(target: self)
+        NSApp.mainMenu = MainMenu.make(target: self, updateItem: updater.makeMenuItem())
         guard !isRunningTests else { return }
         // Must be set before launch finishes, so that a click on a notification
         // that starts the app is delivered.
@@ -34,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             chatWindow?.notificationClicked(identifier)
         }
         chatWindow.show()
+        updater.start()
 
         Task {
             // Read the permission first, so that the page sees the right value.
