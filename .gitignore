@@ -1,0 +1,27 @@
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+
+# Swift Package Manager
+.build/
+
+# Release output
+*.app
+*.dmg
+*.dSYM
+*.xcarchive
+
+# Never commit signing material or secrets
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*

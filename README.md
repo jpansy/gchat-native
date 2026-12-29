@@ -1,0 +1,66 @@
+# gchat-native
+
+Native macOS wrapper for Google Chat
+
+> Unofficial app. Not affiliated with or endorsed by Google. Google Chat is a
+> trademark of Google LLC.
+
+## Status
+
+Early prototype. It covers signing in and receiving notifications. There is no
+download yet; you can build it from source.
+
+- Google Chat runs in its own window, and you stay signed in between launches.
+- Messages appear as macOS notifications while the app is running, even when
+  its window is closed. Clicking a notification opens the window.
+- The app uses one Google account at a time.
+
+The app shows Google Chat in the system web view and identifies itself as
+Safari, because Google can refuse sign-in from embedded web views. Google may
+change this at any time. Signing in with a passkey or security key is not
+supported.
+
+## Requirements
+
+- macOS 14 or later, on Apple Silicon or Intel
+- Xcode 16 or later to build
+
+## Build
+
+Open `gchat-native.xcodeproj` in Xcode and run the `gchat-native` scheme, or use
+the command line:
+
+```bash
+xcodebuild -project gchat-native.xcodeproj -scheme gchat-native -configuration Release -derivedDataPath build build
+```
+
+The app is then at `build/Build/Products/Release/gchat-native.app`. Local builds
+are signed ad hoc, so no Apple developer account is needed.
+
+Run the tests:
+
+```bash
+xcodebuild -project gchat-native.xcodeproj -scheme gchat-native -derivedDataPath build test
+```
+
+The app icon is drawn by a script. To change it, edit the script and run:
+
+```bash
+swift scripts/generate-app-icon.swift
+```
+
+## Troubleshooting notifications
+
+Choose **Help > Send Test Notification**. If nothing appears, allow
+notifications for gchat-native in System Settings. If the test works but
+messages do not, turn on notifications in Google Chat's own settings.
+
+The app logs when Google Chat requests a notification, without its content:
+
+```bash
+log stream --level debug --predicate 'subsystem == "io.github.jpansy.gchat-native"'
+```
+
+## License
+
+[MIT](LICENSE)
