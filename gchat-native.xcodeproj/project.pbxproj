@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		6C0000000000000000000072 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 6C0000000000000000000071 /* Sparkle */; };
+		6C0000000000000000000086 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 6C0000000000000000000087 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -22,12 +23,26 @@
 
 /* Begin PBXFileReference section */
 		6C0000000000000000000010 /* gchat-native.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "gchat-native.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		6C0000000000000000000017 /* gchat-native Check.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "gchat-native Check.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		6C0000000000000000000011 /* GChatNativeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GChatNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		6C0000000000000000000016 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				main.swift,
+			);
+			target = 6C0000000000000000000080 /* gchat-native Check */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		6C0000000000000000000012 /* GChatNative */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				6C0000000000000000000016 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
 			path = GChatNative;
 			sourceTree = "<group>";
 		};
@@ -41,6 +56,11 @@
 			path = SimulatedChat;
 			sourceTree = "<group>";
 		};
+		6C0000000000000000000015 /* CheckApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CheckApp;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -49,6 +69,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				6C0000000000000000000072 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6C0000000000000000000082 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6C0000000000000000000086 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -68,6 +96,7 @@
 				6C0000000000000000000012 /* GChatNative */,
 				6C0000000000000000000013 /* GChatNativeTests */,
 				6C0000000000000000000014 /* SimulatedChat */,
+				6C0000000000000000000015 /* CheckApp */,
 				6C0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -76,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				6C0000000000000000000010 /* gchat-native.app */,
+				6C0000000000000000000017 /* gchat-native Check.app */,
 				6C0000000000000000000011 /* GChatNativeTests.xctest */,
 			);
 			name = Products;
@@ -105,6 +135,31 @@
 			);
 			productName = "gchat-native";
 			productReference = 6C0000000000000000000010 /* gchat-native.app */;
+			productType = "com.apple.product-type.application";
+		};
+		6C0000000000000000000080 /* gchat-native Check */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6C0000000000000000000084 /* Build configuration list for PBXNativeTarget "gchat-native Check" */;
+			buildPhases = (
+				6C0000000000000000000081 /* Sources */,
+				6C0000000000000000000082 /* Frameworks */,
+				6C0000000000000000000083 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6C0000000000000000000012 /* GChatNative */,
+				6C0000000000000000000014 /* SimulatedChat */,
+				6C0000000000000000000015 /* CheckApp */,
+			);
+			name = "gchat-native Check";
+			packageProductDependencies = (
+				6C0000000000000000000087 /* Sparkle */,
+			);
+			productName = "gchat-native Check";
+			productReference = 6C0000000000000000000017 /* gchat-native Check.app */;
 			productType = "com.apple.product-type.application";
 		};
 		6C0000000000000000000030 /* GChatNativeTests */ = {
@@ -161,12 +216,20 @@
 			targets = (
 				6C0000000000000000000020 /* gchat-native */,
 				6C0000000000000000000030 /* GChatNativeTests */,
+				6C0000000000000000000080 /* gchat-native Check */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		6C0000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6C0000000000000000000083 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -184,6 +247,13 @@
 
 /* Begin PBXSourcesBuildPhase section */
 		6C0000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6C0000000000000000000081 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -274,6 +344,29 @@
 			};
 			name = Debug;
 		};
+		6C0000000000000000000088 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Check-Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "gchat-native Check";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 jpansy. MIT License.";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.jpansy.gchat-native.check";
+				PRODUCT_MODULE_NAME = GChatNativeCheck;
+				PRODUCT_NAME = "gchat-native Check";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CHECK_VERSION";
+			};
+			name = Debug;
+		};
 		6C0000000000000000000064 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -293,6 +386,29 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.jpansy.gchat-native";
 				PRODUCT_MODULE_NAME = GChatNative;
 				PRODUCT_NAME = "gchat-native";
+			};
+			name = Release;
+		};
+		6C0000000000000000000089 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Check-Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "gchat-native Check";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 jpansy. MIT License.";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.jpansy.gchat-native.check";
+				PRODUCT_MODULE_NAME = GChatNativeCheck;
+				PRODUCT_NAME = "gchat-native Check";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CHECK_VERSION";
 			};
 			name = Release;
 		};
@@ -339,6 +455,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		6C0000000000000000000084 /* Build configuration list for PBXNativeTarget "gchat-native Check" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6C0000000000000000000088 /* Debug */,
+				6C0000000000000000000089 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		6C0000000000000000000053 /* Build configuration list for PBXNativeTarget "GChatNativeTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -363,6 +488,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		6C0000000000000000000071 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6C0000000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		6C0000000000000000000087 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 6C0000000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;

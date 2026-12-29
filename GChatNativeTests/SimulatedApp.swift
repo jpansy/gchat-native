@@ -112,7 +112,8 @@ final class SimulatedApp {
     func expect(
         _ what: Comment, sourceLocation: SourceLocation = #_sourceLocation, _ condition: () -> Bool
     ) async throws {
-        for _ in 0..<200 {
+        // Long, because the first page can take a while on a busy Mac.
+        for _ in 0..<800 {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(25))
         }

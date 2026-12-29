@@ -10,5 +10,5 @@ enum AppInfo {
     /// The unit tests run inside the app.
     static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     /// Tests use another name, so that the log of the app shows only real use.
-    static let logSubsystem = "io.github.jpansy.gchat-native" + (isRunningTests ? ".tests" : "")
+    static let logSubsystem = (Bundle.main.bundleIdentifier ?? name) + (isRunningTests ? ".tests" : "")
 }

@@ -1,6 +1,8 @@
 import Foundation
 import WebKit
+#if !CHECK_VERSION
 @testable import GChatNative
+#endif
 
 /// Stands in for Google Chat and its sign-in page, without a network connection.
 ///
@@ -15,6 +17,8 @@ final class SimulatedChat {
     private(set) var hasEndedSession = false
     /// The page is still open after the end of a session, but the check can say either.
     var checkResult: SignInCheck.Result?
+    /// The page cannot be reached, as without a network.
+    var isOffline = false
     private(set) var loads = 0
     private(set) var checks = 0
 
@@ -36,6 +40,11 @@ final class SimulatedChat {
 
     private func load(_ url: URL?, in webView: WKWebView) {
         loads += 1
+        if isOffline {
+            // Nothing listens there, so the load fails as it does without a network.
+            webView.load(URLRequest(url: URL(string: "https://127.0.0.1:1/")!))
+            return
+        }
         Task {
             let cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
             if GoogleHosts.isSignIn(url) {
@@ -144,7 +153,6 @@ final class SimulatedChat {
               {}, sender, { body: text, tag: id, silent, data: { id } });
           },
           read() { this.setIcon("no_dot"); },
-          disconnect() { this.setIcon("gray"); },
           showAlert() {
             const alert = document.createElement("div");
             alert.setAttribute("role", "alertdialog");
