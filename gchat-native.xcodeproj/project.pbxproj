@@ -36,6 +36,11 @@
 			path = GChatNativeTests;
 			sourceTree = "<group>";
 		};
+		6C0000000000000000000014 /* SimulatedChat */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SimulatedChat;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -62,6 +67,7 @@
 			children = (
 				6C0000000000000000000012 /* GChatNative */,
 				6C0000000000000000000013 /* GChatNativeTests */,
+				6C0000000000000000000014 /* SimulatedChat */,
 				6C0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -116,6 +122,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				6C0000000000000000000013 /* GChatNativeTests */,
+				6C0000000000000000000014 /* SimulatedChat */,
 			);
 			name = GChatNativeTests;
 			productName = GChatNativeTests;
