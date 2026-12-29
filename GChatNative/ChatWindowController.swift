@@ -7,6 +7,7 @@ import WebKit
 @MainActor
 final class ChatWindowController: NSWindowController {
     private static let logger = Logger(subsystem: AppInfo.logSubsystem, category: "web")
+    private static let launchLogger = Logger(subsystem: AppInfo.logSubsystem, category: "launch")
 
     let webView: ChatWebView
     private let openExternally: (URL) -> Void
@@ -22,6 +23,8 @@ final class ChatWindowController: NSWindowController {
     private var signInRedirect = SignInRedirect()
     private let hintBar = HintBar()
     private let hintPolicy = NotificationHintPolicy()
+    /// Stays false after a start at login until the user opens the window.
+    private(set) var hasBeenShown = false
 
     init(
         notifier: SystemNotifier,
@@ -112,6 +115,10 @@ final class ChatWindowController: NSWindowController {
     }
 
     func show() {
+        if !hasBeenShown {
+            hasBeenShown = true
+            Self.launchLogger.notice("Window shown for the first time")
+        }
         NSApp.activate()
         if window?.isMiniaturized == true {
             window?.deminiaturize(nil)

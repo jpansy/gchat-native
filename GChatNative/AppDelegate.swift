@@ -1,11 +1,14 @@
 import AppKit
+import OSLog
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "launch")
     private let notifier = SystemNotifier()
     private let updater = Updater()
     private var chatWindow: ChatWindowController?
     private var backgroundActivity: (any NSObjectProtocol)?
+    private var earlyLaunchEvent: LaunchEvent?
 
     private var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -14,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make(target: self, updateItem: updater.makeMenuItem())
         guard !isRunningTests else { return }
+        earlyLaunchEvent = .current
+        log(earlyLaunchEvent, at: "will finish launching")
         // Must be set before launch finishes, so that a click on a notification
         // that starts the app is delivered.
         notifier.activate()
@@ -21,6 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !isRunningTests else { return }
+        let launchEvent = LaunchEvent.current
+        log(launchEvent, at: "did finish launching")
+        let isLoginStart = LaunchEvent.isLoginStart([earlyLaunchEvent, launchEvent])
 
         // App Nap would delay messages while the window is closed.
         backgroundActivity = ProcessInfo.processInfo.beginActivity(
@@ -33,11 +41,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onDockDotChange: { NSApp.dockTile.badgeLabel = $0 ? "•" : nil }
         )
         self.chatWindow = chatWindow
+        notifier.hasShownWindow = { [weak chatWindow] in chatWindow?.hasBeenShown ?? true }
         notifier.onClick = { [weak chatWindow] identifier in
             chatWindow?.show()
             chatWindow?.notificationClicked(identifier)
         }
-        chatWindow.show()
+        // At login, only load the page, so that notifications arrive.
+        if !isLoginStart { chatWindow.show() }
+        logger.notice("""
+            Start at login: \(isLoginStart, privacy: .public), \
+            login item: \(LoginItem.statusText, privacy: .public), \
+            window shown: \(chatWindow.hasBeenShown, privacy: .public), \
+            in Applications folder: \(Self.isInApplicationsFolder, privacy: .public)
+            """)
         updater.start()
         chatWindow.startSessionChecks()
 
@@ -50,7 +66,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Another copy of the app could be the one that macOS opens at login.
+    private static var isInApplicationsFolder: Bool {
+        Bundle.main.bundleURL.deletingLastPathComponent().path == "/Applications"
+    }
+
+    private func log(_ event: LaunchEvent?, at point: String) {
+        logger.notice("""
+            Event at \(point, privacy: .public): \
+            \(event?.description ?? "none", privacy: .public)
+            """)
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) {
+        if chatWindow?.hasBeenShown == false {
+            logger.notice("App became active before its window was ever shown")
+        }
         // The user may have changed the permission in System Settings.
         Task { await chatWindow?.refreshNotificationPermission() }
     }
@@ -88,6 +119,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
     }
 
+    @objc func toggleOpenAtLogin(_ sender: Any?) {
+        LoginItem.toggle()
+    }
+
     @objc func showChatWindow(_ sender: Any?) {
         chatWindow?.show()
     }
@@ -111,7 +146,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        guard menuItem.action == #selector(sendToThings) else { return true }
-        return chatWindow?.window?.isKeyWindow == true && chatWindow?.canSendToThings == true
+        switch menuItem.action {
+        case #selector(toggleOpenAtLogin):
+            // macOS calls this each time the menu opens.
+            menuItem.state = LoginItem.isEnabled ? .on : .off
+            return true
+        case #selector(sendToThings):
+            return chatWindow?.window?.isKeyWindow == true && chatWindow?.canSendToThings == true
+        default:
+            return true
+        }
     }
 }

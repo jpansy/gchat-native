@@ -9,6 +9,8 @@ enum MainMenu {
             menu.addItem(item("About \(AppInfo.name)", #selector(AppDelegate.showAbout), target: target))
             menu.addItem(updateItem)
             menu.addItem(.separator())
+            menu.addItem(item("Open at Login", #selector(AppDelegate.toggleOpenAtLogin), target: target))
+            menu.addItem(.separator())
             menu.addItem(item("Sign Out…", #selector(AppDelegate.signOut), target: target))
             menu.addItem(.separator())
             menu.addItem(item("Hide \(AppInfo.name)", #selector(NSApplication.hide), "h"))

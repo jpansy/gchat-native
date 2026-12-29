@@ -5,7 +5,11 @@ import UserNotifications
 @MainActor
 final class SystemNotifier: NSObject {
     private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "notifications")
+    private let launchLogger = Logger(subsystem: AppInfo.logSubsystem, category: "launch")
     private var pendingClick: String?
+
+    /// Whether the chat window has been open since the app started.
+    var hasShownWindow: () -> Bool = { true }
 
     /// Called with the notification's identifier. A click that arrives before
     /// the handler is set is delivered as soon as it is.
@@ -51,6 +55,9 @@ final class SystemNotifier: NSObject {
         do {
             try await UNUserNotificationCenter.current().add(request)
             logger.notice("Notification handed to macOS, silent: \(notification.isSilent, privacy: .public)")
+            if !hasShownWindow() {
+                launchLogger.notice("Notification handed to macOS before the window was ever shown")
+            }
         } catch {
             logger.error("Notification failed: \(error.localizedDescription, privacy: .public)")
         }
