@@ -8,7 +8,7 @@ import WebKit
 
     @Test(arguments: [
         ("favicon_dot_64px.png", UnreadState.unread), ("favicon_no_dot_16px.png", .none),
-        ("favicon_no_dot_64px.png", .none), ("favicon_gray_64px.png", .unknown), ("new.png", .unknown),
+        ("favicon_no_dot_64px.png", .none), ("favicon_gray_64px.png", .disconnected), ("new.png", .unknown),
     ])
     func readsTheIconName(name: String, state: UnreadState) {
         #expect(UnreadState(iconAddress: Self.folder + name) == state)
@@ -29,9 +29,9 @@ import WebKit
 
     private func window(_ states: States, at address: String) async throws -> ChatWindowController {
         let window = ChatWindowController(
-            notifier: SystemNotifier(), dataStore: .nonPersistent(), openExternally: { _ in },
-            onUnreadChange: { states.all.append($0) }
+            notifier: SystemNotifier(), dataStore: .nonPersistent(), openExternally: { _ in }
         )
+        window.pageIcon.onChange = { states.all.append($0) }
         window.webView.loadHTMLString("""
             <head><link rel="icon" href="\(Self.folder)favicon_no_dot_16px.png">
             <link rel="icon" href="\(Self.folder)favicon_no_dot_64px.png"></head><p>Test</p>
@@ -52,16 +52,16 @@ import WebKit
     @Test func followsTheIconAndClearsOnANewPage() async throws {
         let states = States()
         let window = try await window(states, at: "https://chat.google.com/")
-        #expect(states.all.isEmpty)
-        try await setIcon("favicon_dot_64px.png", in: window)
         try await waitUntil { states.all.count == 1 }
-        try await setIcon("favicon_no_dot_64px.png", in: window)
-        try await waitUntil { states.all.count == 2 }
         try await setIcon("favicon_dot_64px.png", in: window)
+        try await waitUntil { states.all.count == 2 }
+        try await setIcon("favicon_no_dot_64px.png", in: window)
         try await waitUntil { states.all.count == 3 }
-        window.webView.loadHTMLString("<p>Signed out</p>", baseURL: nil)
+        try await setIcon("favicon_dot_64px.png", in: window)
         try await waitUntil { states.all.count == 4 }
-        #expect(states.all == [.unread, .none, .unread, .none])
+        window.webView.loadHTMLString("<p>Signed out</p>", baseURL: nil)
+        try await waitUntil { states.all.count == 5 }
+        #expect(states.all == [.none, .unread, .none, .unread, .unknown])
     }
 
     @Test func ignoresIconsOfOtherPages() async throws {

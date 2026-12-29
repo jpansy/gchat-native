@@ -30,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let chatWindow = ChatWindowController(
             notifier: notifier,
-            onUnreadChange: { NSApp.dockTile.badgeLabel = $0 == .unread ? "•" : nil }
+            onDockDotChange: { NSApp.dockTile.badgeLabel = $0 ? "•" : nil }
         )
         self.chatWindow = chatWindow
         notifier.onClick = { [weak chatWindow] identifier in
@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         chatWindow.show()
         updater.start()
+        chatWindow.startSessionChecks()
 
         Task {
             // Read the permission first, so that the page sees the right value.

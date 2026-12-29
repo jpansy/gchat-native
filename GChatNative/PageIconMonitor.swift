@@ -3,16 +3,19 @@ import WebKit
 
 /// What the page icon of Google Chat says about messages.
 enum UnreadState: Equatable {
-    case unread, none, unknown
+    case unread, none, disconnected, unknown
 
-    /// Google Chat replaces its page icon to show its state. The gray icon means
-    /// that it is disconnected.
+    var isConnected: Bool { self == .unread || self == .none }
+
+    /// Google Chat replaces its page icon to show its state.
     init(iconAddress: String) {
         let name = iconAddress.split(separator: "/").last ?? ""
         if name.contains("favicon_no_dot") {
             self = .none
         } else if name.contains("favicon_dot") {
             self = .unread
+        } else if name.contains("favicon_gray") {
+            self = .disconnected
         } else {
             self = .unknown
         }
@@ -27,12 +30,8 @@ final class PageIconMonitor: NSObject {
     private static let world = WKContentWorld.world(name: "gchatNative")
 
     private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "unread")
-    private let onChange: (UnreadState) -> Void
-    private var state = UnreadState.none
-
-    init(onChange: @escaping (UnreadState) -> Void) {
-        self.onChange = onChange
-    }
+    var onChange: (UnreadState) -> Void = { _ in }
+    private var state = UnreadState.unknown
 
     func install(in controller: WKUserContentController) {
         controller.add(self, contentWorld: Self.world, name: Self.handlerName)
@@ -60,7 +59,7 @@ final class PageIconMonitor: NSObject {
 
     /// Call this when the window shows a new page.
     func reset() {
-        update(.none)
+        update(.unknown)
     }
 
     private func update(_ newState: UnreadState) {
@@ -69,6 +68,7 @@ final class PageIconMonitor: NSObject {
         switch newState {
         case .unread: logger.notice("Google Chat shows its dot")
         case .none: logger.notice("Google Chat shows no dot")
+        case .disconnected: logger.notice("Google Chat is disconnected")
         case .unknown: logger.notice("Unread state is unknown")
         }
         onChange(newState)

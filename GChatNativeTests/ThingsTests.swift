@@ -183,15 +183,3 @@ import WebKit
         #expect(menu.items.map(\.title) == ["Reload", "Copy", "Add Selection to Things"])
     }
 }
-
-@Suite struct SessionSignalsTests {
-    @Test func findsOnlyGooglesSignInCookies() {
-        func cookie(_ name: String, _ domain: String, _ value: String = "x") -> HTTPCookie {
-            HTTPCookie(properties: [.name: name, .domain: domain, .path: "/", .value: value])!
-        }
-        #expect(SessionSignals.signInCookies(in: [
-            cookie("SID", ".google.com"), cookie("SAPISID", ".example.com"), cookie("NID", ".google.com"),
-            cookie("__Secure-1PSID", ".google.com", ""),
-        ]) == ["SID"])
-    }
-}

@@ -16,6 +16,9 @@ download yet; you can build it from source.
   conversation.
 - The Dock icon shows a dot when Google Chat shows one on its page icon. Google
   Chat does not do that for every unread message.
+- When Google ends the session, a notification and a dot on the Dock icon tell
+  you to sign in again. While the window is in the background, the app checks this
+  every five minutes.
 - The app uses one Google account at a time.
 
 The app shows Google Chat in the system web view and identifies itself as

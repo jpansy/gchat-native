@@ -64,6 +64,20 @@ final class SystemNotifier: NSObject {
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 
+    private static let signedOutIdentifier = "signed-out"
+
+    func showSignedOut() async {
+        await show(ChatNotification(
+            identifier: Self.signedOutIdentifier,
+            title: AppInfo.name,
+            body: "You’ve been signed out. Sign in to receive messages again."
+        ))
+    }
+
+    func removeSignedOut() {
+        remove(identifier: Self.signedOutIdentifier)
+    }
+
     func sendTestNotification() async {
         guard await requestPermission() == .granted else {
             logger.error("Test notification not sent: permission is missing")

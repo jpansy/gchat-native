@@ -11,9 +11,13 @@ final class ChatWindowController: NSWindowController {
     let webView: ChatWebView
     private let openExternally: (URL) -> Void
     private let bridge: NotificationBridge
-    private let pageIcon: PageIconMonitor
+    let pageIcon: PageIconMonitor
     private let selection = TextSelection()
-    private let session: SessionSignals
+    private var session: SessionMonitor?
+    private let notifier: SystemNotifier
+    private let onDockDotChange: (Bool) -> Void
+    private var unreadState = UnreadState.unknown { didSet { updateDockDot() } }
+    private var isSignedOut = false { didSet { updateDockDot() } }
     private let isThingsInstalled: () -> Bool
     private var signInRedirect = SignInRedirect()
     private let hintBar = HintBar()
@@ -27,12 +31,14 @@ final class ChatWindowController: NSWindowController {
                 logger.error("No app could open an address")
             }
         },
-        onUnreadChange: @escaping (UnreadState) -> Void = { _ in },
+        onDockDotChange: @escaping (Bool) -> Void = { _ in },
         isThingsInstalled: @escaping () -> Bool = {
             NSWorkspace.shared.urlForApplication(toOpen: URL(string: "things:///")!) != nil
         }
     ) {
         self.isThingsInstalled = isThingsInstalled
+        self.notifier = notifier
+        self.onDockDotChange = onDockDotChange
         self.openExternally = openExternally
         let configuration = Self.makeConfiguration()
         configuration.websiteDataStore = dataStore
@@ -40,10 +46,9 @@ final class ChatWindowController: NSWindowController {
             notifier: notifier, otherScripts: [PageIconMonitor.userScript, TextSelection.userScript]
         )
         bridge.install(in: configuration.userContentController)
-        pageIcon = PageIconMonitor(onChange: onUnreadChange)
+        pageIcon = PageIconMonitor()
         pageIcon.install(in: configuration.userContentController)
         selection.install(in: configuration.userContentController)
-        session = SessionSignals(store: dataStore.httpCookieStore)
         webView = ChatWebView(frame: .zero, configuration: configuration)
         #if DEBUG
         webView.isInspectable = true
@@ -66,6 +71,11 @@ final class ChatWindowController: NSWindowController {
         super.init(window: window)
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        pageIcon.onChange = { [weak self] state in
+            self?.unreadState = state
+            self?.session?.iconChanged(to: state)
+        }
+        session = makeSessionMonitor()
         webView.onSendToThings = { [weak self] in
             Task { await self?.sendToThings() }
         }
@@ -160,6 +170,41 @@ final class ChatWindowController: NSWindowController {
         bridge.dispatchClick(identifier, in: webView)
     }
 
+    /// Starts to check regularly whether Google has ended the session.
+    func startSessionChecks() {
+        session?.start()
+    }
+
+    private func makeSessionMonitor() -> SessionMonitor {
+        SessionMonitor(actions: .init(
+            check: { [weak self] in
+                guard let store = self?.webView.configuration.websiteDataStore.httpCookieStore else {
+                    return .init(result: .unclear, detail: "window closed")
+                }
+                return await SignInCheck.run(
+                    cookies: await store.allCookies(), userAgent: SafariUserAgent.full
+                )
+            },
+            isUserLooking: { [weak self] in
+                guard let window = self?.window else { return false }
+                return NSApp.isActive && window.isVisible && window.isKeyWindow
+            },
+            reload: { [weak self] in self?.reload() },
+            showSignedOut: { [weak self] in
+                self?.isSignedOut = true
+                Task { await self?.notifier.showSignedOut() }
+            },
+            clearSignedOut: { [weak self] in
+                self?.isSignedOut = false
+                self?.notifier.removeSignedOut()
+            }
+        ))
+    }
+
+    private func updateDockDot() {
+        onDockDotChange(unreadState == .unread || isSignedOut)
+    }
+
     var canSendToThings: Bool { selection.exists }
 
     func sendToThings() async {
@@ -189,6 +234,7 @@ final class ChatWindowController: NSWindowController {
     }
 
     private func signOut() async {
+        session?.userSignedOut()
         // Leave the page first, so that it cannot store or show anything anymore.
         webView.loadHTMLString("", baseURL: nil)
         bridge.removeAllNotifications()
@@ -251,12 +297,13 @@ extension ChatWindowController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        session.pageChanged(to: webView.url)
-        selection.reset()
         // Google Chat reports its state again once it has loaded.
-        if !GoogleHosts.isChat(webView.url) {
-            pageIcon.reset()
-        }
+        pageIcon.reset()
+        let url = webView.url
+        session?.pageChanged(
+            to: GoogleHosts.isChat(url) ? .chat : GoogleHosts.isSignIn(url) ? .signIn : .other
+        )
+        selection.reset()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
