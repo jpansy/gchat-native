@@ -68,7 +68,8 @@ final class ChatWindowController: NSWindowController {
         let configuration = Self.makeConfiguration()
         configuration.websiteDataStore = dataStore
         bridge = NotificationBridge(
-            notifier: notifier, otherScripts: [PageIconMonitor.userScript, TextSelection.userScript]
+            notifier: notifier,
+            otherScripts: [PageIconMonitor.userScript, TextSelection.userScript, SentMessage.userScript]
         )
         bridge.install(in: configuration.userContentController)
         pageIcon = PageIconMonitor()

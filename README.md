@@ -19,6 +19,7 @@ Early version. Expect rough edges.
   you to sign in again. It can take a few minutes until the app notices.
 - The app can open when you log in to your Mac, see below.
 - Without a connection, the app keeps trying to load Google Chat.
+- After you send a message, the app scrolls to it if Google Chat leaves it hidden.
 - The app uses one Google account at a time.
 
 The app shows Google Chat in the system web view and identifies itself as

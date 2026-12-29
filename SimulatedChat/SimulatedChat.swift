@@ -99,13 +99,25 @@ final class SimulatedChat {
 
     /// The names of the icons, the attributes of the messages, the way notifications are
     /// shown and clicked and the structure of the alert were observed in December 2026.
+    /// The real page can leave a sent message hidden in WebKit. Why is not known, so
+    /// `conversation` can do it in both possible ways: not scroll, or grow afterwards.
     static let chatPage = """
         <!DOCTYPE html>
         <head><title>Chat</title>
         <link rel="icon" href="https://www.gstatic.com/dynamite/images/favicons_1/chat_2026_logo_favicon_no_dot_16px.png">
+        <style>
+          body { margin: 0; }
+          section { float: left; width: 200px; }
+          .list { height: 300px; overflow-y: auto; }
+          .list > div { height: 40px; overflow: hidden; }
+          .list p { margin: 0; }
+        </style>
         </head>
         <div data-group-id="space/AAAA"><bdi>Team</bdi></div>
-        <div data-group-id="space/AAAA"><div data-topic-id="TTTT" id="messages"></div></div>
+        <section data-group-id="space/AAAA"><div data-topic-id="TTTT" class="list" id="messages"></div>
+          <div id="messagesBox" contenteditable="true"></div><button id="messagesSend">Send</button></section>
+        <section data-group-id="space/AAAA"><div data-topic-id="UUUU" class="list" id="thread"></div>
+          <div id="threadBox" contenteditable="true"></div><button id="threadSend">Send</button></section>
         <script>
         const simulated = {
           clicked: [],
@@ -144,6 +156,46 @@ final class SimulatedChat {
             getSelection().selectAllChildren(document.querySelector(`[data-id="${id}"] p`));
           },
         };
+        const conversation = {
+          count: 0, scrollsItself: false, endsBefore: 0, growsTo: 0,
+          list: (name) => document.getElementById(name),
+          box: (name) => document.getElementById(name + "Box"),
+          /** Twenty messages in each list, scrolled to the end. */
+          fill() {
+            for (const name of ["messages", "thread"]) {
+              for (let i = 0; i < 20; i++) this.add(name);
+              this.list(name).scrollTop = 1e6;
+            }
+          },
+          add(name, isFirst = false) {
+            const message = document.createElement("div");
+            message.dataset.messageMultiplatItemId = `S${++this.count}`;
+            const list = this.list(name);
+            isFirst ? list.prepend(message) : list.append(message);
+            if (this.scrollsItself) list.scrollTop = list.scrollHeight - list.clientHeight - this.endsBefore;
+            if (this.growsTo) setTimeout(() => { message.style.height = this.growsTo + "px"; }, 800);
+          },
+          post(name) {
+            this.box(name).textContent = "";
+            setTimeout(() => this.add(name), 200);
+          },
+          type(name, text) { this.box(name).textContent = text; },
+          press(name, options = {}) {
+            this.box(name).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, ...options }));
+          },
+          send(name) { this.type(name, "Hello"); this.press(name); },
+          /** How much of the list is out of view below. */
+          hidden(name) {
+            const list = this.list(name);
+            return Math.round(list.scrollHeight - list.clientHeight - list.scrollTop);
+          },
+        };
+        for (const name of ["messages", "thread"]) {
+          conversation.box(name).addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing) conversation.post(name);
+          });
+          document.getElementById(name + "Send").addEventListener("click", () => conversation.post(name));
+        }
         navigator.serviceWorker?.addEventListener("message", (event) => {
           if (event.data.type === "notificationClick") simulated.clicked.push(event.data.notification.id);
         });
