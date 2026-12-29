@@ -49,6 +49,16 @@ The app icon is drawn by a script. To change it, edit the script and run:
 swift scripts/generate-app-icon.swift
 ```
 
+## Release
+
+`scripts/release.sh` builds a universal DMG in `build/dist`, signs it with a
+Developer ID certificate and has Apple notarize it. The comment at the top of the
+script lists what it needs. To try it without an Apple developer account:
+
+```bash
+scripts/release.sh --unsigned
+```
+
 ## Troubleshooting notifications
 
 Choose **Help > Send Test Notification**. If nothing appears, allow
