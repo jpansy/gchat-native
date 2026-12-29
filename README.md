@@ -64,6 +64,9 @@ Run the tests:
 xcodebuild -project gchat-native.xcodeproj -scheme gchat-native -derivedDataPath build test
 ```
 
+GitHub runs the tests, an unsigned release build and a search for secrets on every pull
+request. All three must pass before a change is merged.
+
 The app icon is drawn by a script. To change it, edit the script and run:
 
 ```bash
