@@ -82,6 +82,11 @@ final class NotificationBridge: NSObject {
         return nil
     }
 
+    func removeAllNotifications() {
+        frames.removeAll()
+        notifier.removeAll()
+    }
+
     private func remember(_ identifier: String, frame: WKFrameInfo) {
         frames.removeAll { $0.identifier == identifier }
         frames.append((identifier, frame))

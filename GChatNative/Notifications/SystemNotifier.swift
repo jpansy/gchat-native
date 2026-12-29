@@ -60,6 +60,10 @@ final class SystemNotifier: NSObject {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
     }
 
+    func removeAll() {
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
     func sendTestNotification() async {
         guard await requestPermission() == .granted else {
             logger.error("Test notification not sent: permission is missing")

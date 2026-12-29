@@ -10,8 +10,7 @@ final class ChatWindowController: NSWindowController {
 
     private let webView: WKWebView
     private let bridge: NotificationBridge
-    /// Prevents a loop for accounts that are signed in but cannot use Google Chat.
-    private var hasRedirectedToSignIn = false
+    private var signInRedirect = SignInRedirect()
 
     init(notifier: SystemNotifier) {
         let configuration = Self.makeConfiguration()
@@ -66,7 +65,7 @@ final class ChatWindowController: NSWindowController {
     }
 
     func loadChat() {
-        hasRedirectedToSignIn = false
+        signInRedirect.reset()
         webView.load(URLRequest(url: GoogleHosts.chatURL))
     }
 
@@ -105,6 +104,9 @@ final class ChatWindowController: NSWindowController {
     }
 
     private func signOut() async {
+        // Leave the page first, so that it cannot store or show anything anymore.
+        webView.loadHTMLString("", baseURL: nil)
+        bridge.removeAllNotifications()
         await webView.configuration.websiteDataStore.removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
             modifiedSince: .distantPast
@@ -137,19 +139,14 @@ extension ChatWindowController: WKNavigationDelegate {
     ) async -> WKNavigationActionPolicy {
         guard navigationAction.targetFrame?.isMainFrame == true,
               let url = navigationAction.request.url,
-              GoogleHosts.isProductPage(url),
-              !hasRedirectedToSignIn
+              signInRedirect.shouldRedirect(from: url)
         else { return .allow }
-        hasRedirectedToSignIn = true
         webView.load(URLRequest(url: GoogleHosts.signInURL))
         return .cancel
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        // Google Chat loaded, so a later redirect means that the user signed out.
-        if webView.url?.host() == GoogleHosts.chatURL.host() {
-            hasRedirectedToSignIn = false
-        }
+        signInRedirect.didLoad(webView.url)
     }
 
     func webView(
