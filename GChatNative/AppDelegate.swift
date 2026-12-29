@@ -4,19 +4,37 @@ import OSLog
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "launch")
-    private let notifier = SystemNotifier()
+    typealias MakeChatWindow = @MainActor (
+        _ notifier: SystemNotifier, _ startedAtLogin: Bool, _ onDockDotChange: @escaping (Bool) -> Void
+    ) -> ChatWindowController
+
+    private let notifier: SystemNotifier
+    private let makeChatWindow: MakeChatWindow
+    private let setDockLabel: (String?) -> Void
+    private let startUpdates: @MainActor (Updater) -> Void
     private let updater = Updater()
-    private var chatWindow: ChatWindowController?
+    private(set) var chatWindow: ChatWindowController?
     private var backgroundActivity: (any NSObjectProtocol)?
     private var earlyLaunchEvent: LaunchEvent?
 
-    private var isRunningTests: Bool {
-        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    /// Tests replace what lies outside the app.
+    init(
+        notifier: SystemNotifier = SystemNotifier(),
+        makeChatWindow: @escaping MakeChatWindow = {
+            ChatWindowController(notifier: $0, startedAtLogin: $1, onDockDotChange: $2)
+        },
+        setDockLabel: @escaping (String?) -> Void = { NSApp.dockTile.badgeLabel = $0 },
+        startUpdates: @escaping @MainActor (Updater) -> Void = { $0.start() }
+    ) {
+        self.notifier = notifier
+        self.makeChatWindow = makeChatWindow
+        self.setDockLabel = setDockLabel
+        self.startUpdates = startUpdates
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make(target: self, updateItem: updater.makeMenuItem())
-        guard !isRunningTests else { return }
+        guard !AppInfo.isRunningTests else { return }
         earlyLaunchEvent = .current
         log(earlyLaunchEvent, at: "will finish launching")
         // Must be set before launch finishes, so that a click on a notification
@@ -25,10 +43,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard !isRunningTests else { return }
+        guard !AppInfo.isRunningTests else { return }
         let launchEvent = LaunchEvent.current
         log(launchEvent, at: "did finish launching")
-        let isLoginStart = LaunchEvent.isLoginStart([earlyLaunchEvent, launchEvent])
+        start(for: [earlyLaunchEvent, launchEvent])
+    }
+
+    func start(for launchEvents: [LaunchEvent?]) {
+        let isLoginStart = LaunchEvent.isLoginStart(launchEvents)
 
         // App Nap would delay messages while the window is closed.
         backgroundActivity = ProcessInfo.processInfo.beginActivity(
@@ -36,11 +58,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             reason: "Receiving chat messages"
         )
 
-        let chatWindow = ChatWindowController(
-            notifier: notifier,
-            startedAtLogin: isLoginStart,
-            onDockDotChange: { NSApp.dockTile.badgeLabel = $0 ? "•" : nil }
-        )
+        let chatWindow = makeChatWindow(notifier, isLoginStart) { [setDockLabel] in
+            setDockLabel($0 ? "•" : nil)
+        }
         self.chatWindow = chatWindow
         notifier.hasShownWindow = { [weak chatWindow] in chatWindow?.hasBeenShown ?? true }
         notifier.onClick = { [weak chatWindow] identifier in
@@ -57,9 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             """)
         if isLoginStart {
             // It can open windows of its own, so it waits until the user is there.
-            chatWindow.onFirstShow = { [updater] in updater.start() }
+            chatWindow.onFirstShow = { [updater, startUpdates] in startUpdates(updater) }
         } else {
-            updater.start()
+            startUpdates(updater)
         }
         chatWindow.startSessionChecks()
 
