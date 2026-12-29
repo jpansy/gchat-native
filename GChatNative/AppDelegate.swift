@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let chatWindow = ChatWindowController(
             notifier: notifier,
+            startedAtLogin: isLoginStart,
             onDockDotChange: { NSApp.dockTile.badgeLabel = $0 ? "•" : nil }
         )
         self.chatWindow = chatWindow
@@ -54,7 +55,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window shown: \(chatWindow.hasBeenShown, privacy: .public), \
             in Applications folder: \(Self.isInApplicationsFolder, privacy: .public)
             """)
-        updater.start()
+        if isLoginStart {
+            // It can open windows of its own, so it waits until the user is there.
+            chatWindow.onFirstShow = { [updater] in updater.start() }
+        } else {
+            updater.start()
+        }
         chatWindow.startSessionChecks()
 
         Task {

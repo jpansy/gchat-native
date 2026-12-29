@@ -81,7 +81,7 @@ import WebKit
 
     private func window(_ opened: Opened, html: String) async throws -> ChatWindowController {
         let window = ChatWindowController(
-            notifier: SystemNotifier(), dataStore: .nonPersistent(),
+            notifier: SystemNotifier(), dataStore: .nonPersistent(), defaults: .tests,
             openExternally: { opened.urls.append($0) }, isThingsInstalled: { true }
         )
         window.webView.loadHTMLString(html, baseURL: URL(string: "https://chat.google.com/app/chat/AAA"))

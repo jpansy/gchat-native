@@ -16,6 +16,8 @@ final class SessionMonitor {
         var reload: @MainActor () -> Void
         var showSignedOut: @MainActor () -> Void
         var clearSignedOut: @MainActor () -> Void
+        /// Keeps for the next run whether Google Chat was open and the user has not signed out.
+        var rememberOpen: @MainActor (Bool) -> Void = { _ in }
         var sleep: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     }
 
@@ -34,7 +36,7 @@ final class SessionMonitor {
     private var page = Page.other
     private var icon = UnreadState.unknown
     /// Google Chat was open and the user has not signed out since.
-    private var wasOpen = false
+    private var wasOpen: Bool
     private var hasReloaded = false
     private var hasNotified = false
     /// The sign-in page was open since the last expiry.
@@ -49,7 +51,10 @@ final class SessionMonitor {
     private var connectedTask: Task<Void, Never>?
     private var signInTask: Task<Void, Never>?
 
-    init(actions: Actions) {
+    /// - Parameter wasOpen: Whether to treat a sign-in page at the start as the end of a
+    ///   session. A user who opens the app sees that page, so this is for starts at login.
+    init(wasOpen: Bool = false, actions: Actions) {
+        self.wasOpen = wasOpen
         self.actions = actions
     }
 
@@ -73,6 +78,7 @@ final class SessionMonitor {
         switch newPage {
         case .chat:
             wasOpen = true
+            actions.rememberOpen(true)
         case .signIn where wasOpen:
             signInTask = after(Self.signInDelay) { [weak self] in self?.signInPageStayed() }
         case .signIn, .other:
@@ -106,6 +112,7 @@ final class SessionMonitor {
     /// Call this when the user signs out, so that it is not reported as an expiry.
     func userSignedOut() {
         wasOpen = false
+        actions.rememberOpen(false)
         connected()
     }
 

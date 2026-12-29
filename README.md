@@ -17,6 +17,8 @@ Early version. Expect rough edges.
   Chat does not do that for every unread message.
 - When Google ends the session, a notification and a dot on the Dock icon tell
   you to sign in again. It can take a few minutes until the app notices.
+- The app can open when you log in to your Mac, see below.
+- Without a connection, the app keeps trying to load Google Chat.
 - The app uses one Google account at a time.
 
 The app shows Google Chat in the system web view and identifies itself as
@@ -30,6 +32,17 @@ Download the DMG from the
 [latest release](https://github.com/jpansy/gchat-native/releases/latest), open it
 and drag gchat-native to the Applications folder. It needs macOS 14 or later and
 runs on Apple Silicon and Intel. The app can update itself.
+
+## Open at login
+
+Choose **gchat-native > Open at Login** to get notifications without opening the app
+yourself. After a login, the app loads Google Chat but keeps its window closed. Click
+the Dock icon or a notification to open it. If macOS asks for your approval, the app
+opens the right page in System Settings.
+
+If you are no longer signed in to Google at that point, a notification tells you,
+unless you signed out in the app. The app looks for updates only after you have
+opened its window.
 
 ## Build
 
@@ -94,7 +107,8 @@ message. Nothing is saved until you confirm it there.
 ## Troubleshooting notifications
 
 Choose **Help > Send Test Notification**. If nothing appears, allow
-notifications for gchat-native in System Settings. If the test works but
+notifications for gchat-native in System Settings and choose an alert style other than
+**None** there. If the test works but
 messages do not, click **Settings** at the top right of Google Chat and turn on
 **Allow chat notifications**. The chat window also shows a hint about both, until
 you dismiss it.

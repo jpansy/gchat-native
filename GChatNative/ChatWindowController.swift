@@ -25,10 +25,26 @@ final class ChatWindowController: NSWindowController {
     private let hintPolicy = NotificationHintPolicy()
     /// Stays false after a start at login until the user opens the window.
     private(set) var hasBeenShown = false
+    var onFirstShow: () -> Void = {}
+
+    private static let wasOpenKey = "GoogleChatWasOpen"
+    private let startedAtLogin: Bool
+    private let defaults: UserDefaults
+
+    var chatURL = GoogleHosts.chatURL
+    /// Together at most 30 seconds, the longest time between two attempts.
+    var retryInterval = Duration.seconds(10)
+    var retryTimeout: TimeInterval = 20
+    private var errorNavigation: WKNavigation?
+    /// Runs while the window shows the error page.
+    private var retryTask: Task<Void, Never>?
+    var isShowingLoadError: Bool { retryTask != nil }
 
     init(
         notifier: SystemNotifier,
+        startedAtLogin: Bool = false,
         dataStore: WKWebsiteDataStore = .default(),
+        defaults: UserDefaults = .standard,
         openExternally: @escaping (URL) -> Void = {
             if !NSWorkspace.shared.open($0) {
                 logger.error("No app could open an address")
@@ -39,6 +55,8 @@ final class ChatWindowController: NSWindowController {
             NSWorkspace.shared.urlForApplication(toOpen: URL(string: "things:///")!) != nil
         }
     ) {
+        self.startedAtLogin = startedAtLogin
+        self.defaults = defaults
         self.isThingsInstalled = isThingsInstalled
         self.notifier = notifier
         self.onDockDotChange = onDockDotChange
@@ -115,25 +133,29 @@ final class ChatWindowController: NSWindowController {
     }
 
     func show() {
-        if !hasBeenShown {
-            hasBeenShown = true
-            Self.launchLogger.notice("Window shown for the first time")
-        }
+        let isFirstTime = !hasBeenShown
+        hasBeenShown = true
         NSApp.activate()
         if window?.isMiniaturized == true {
             window?.deminiaturize(nil)
         }
         window?.makeKeyAndOrderFront(nil)
+        if isFirstTime {
+            Self.launchLogger.notice("Window shown for the first time")
+            onFirstShow()
+        }
     }
 
     func loadChat() {
         signInRedirect.reset()
-        webView.load(URLRequest(url: GoogleHosts.chatURL))
+        var request = URLRequest(url: chatURL)
+        if isShowingLoadError { request.timeoutInterval = retryTimeout }
+        webView.load(request)
     }
 
     func reload() {
         // After a failed load there is no usable page to reload.
-        if webView.url?.scheme == "https" {
+        if !isShowingLoadError, webView.url?.scheme == "https" {
             webView.reload()
         } else {
             loadChat()
@@ -183,7 +205,8 @@ final class ChatWindowController: NSWindowController {
     }
 
     private func makeSessionMonitor() -> SessionMonitor {
-        SessionMonitor(actions: .init(
+        let wasOpen = startedAtLogin && defaults.bool(forKey: Self.wasOpenKey)
+        return SessionMonitor(wasOpen: wasOpen, actions: .init(
             check: { [weak self] in
                 guard let store = self?.webView.configuration.websiteDataStore.httpCookieStore else {
                     return .init(result: .unclear, detail: "window closed")
@@ -208,7 +231,8 @@ final class ChatWindowController: NSWindowController {
             clearSignedOut: { [weak self] in
                 self?.isSignedOut = false
                 self?.notifier.removeSignedOut()
-            }
+            },
+            rememberOpen: { [defaults] in defaults.set($0, forKey: Self.wasOpenKey) }
         ))
     }
 
@@ -246,6 +270,7 @@ final class ChatWindowController: NSWindowController {
 
     private func signOut() async {
         session?.userSignedOut()
+        stopRetrying()
         // Leave the page first, so that it cannot store or show anything anymore.
         webView.loadHTMLString("", baseURL: nil)
         bridge.removeAllNotifications()
@@ -261,17 +286,35 @@ final class ChatWindowController: NSWindowController {
         // A redirect or a new navigation cancels the previous one.
         if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
         if error.domain == "WebKitErrorDomain", error.code == 102 { return }
+        // The error page is still there. Loading it again would only make it flicker.
+        guard !isShowingLoadError else { return }
         Self.logger.error("Loading failed: \(error.domain, privacy: .public) \(error.code)")
-        webView.loadHTMLString(
+        startRetrying()
+        errorNavigation = webView.loadHTMLString(
             """
             <!DOCTYPE html><html lang="en"><meta charset="utf-8">
             <meta name="color-scheme" content="light dark">
             <body style="font: 15px -apple-system; text-align: center; padding-top: 30vh">
             <p><strong>Google Chat could not be loaded.</strong></p>
-            <p>Check your internet connection, then press ⌘R to try again.</p>
+            <p>Check your internet connection. The app keeps trying, or press ⌘R to try now.</p>
             """,
             baseURL: nil
         )
+    }
+
+    private func startRetrying() {
+        retryTask = Task { [weak self, retryInterval] in
+            while (try? await Task.sleep(for: retryInterval)) != nil, let self {
+                // Leave an attempt that is still running alone, such as one after ⌘R.
+                if !webView.isLoading { loadChat() }
+            }
+        }
+    }
+
+    private func stopRetrying() {
+        retryTask?.cancel()
+        retryTask = nil
+        errorNavigation = nil
     }
 }
 
@@ -308,6 +351,10 @@ extension ChatWindowController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if isShowingLoadError, navigation !== errorNavigation {
+            Self.logger.notice("A page loaded after a failed attempt")
+            stopRetrying()
+        }
         // Google Chat reports its state again once it has loaded.
         pageIcon.reset()
         let url = webView.url
@@ -332,6 +379,8 @@ extension ChatWindowController: WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         Self.logger.error("Web content process ended; reloading")
+        // The error page is gone too, so it has to be shown again if this fails.
+        stopRetrying()
         reload()
     }
 }

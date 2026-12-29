@@ -10,7 +10,7 @@ import WebKit
 
     private func click(_ link: String) async throws -> (opened: [String], page: String?) {
         let opened = Opened()
-        let window = ChatWindowController(notifier: SystemNotifier(), dataStore: .nonPersistent(), openExternally: {
+        let window = ChatWindowController(notifier: SystemNotifier(), dataStore: .nonPersistent(), defaults: .tests, openExternally: {
             opened.urls.append($0.absoluteString)
         })
         window.webView.loadHTMLString(link, baseURL: URL(string: "https://chat.google.com/room/AAA"))

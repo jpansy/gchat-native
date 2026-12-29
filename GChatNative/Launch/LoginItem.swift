@@ -41,21 +41,33 @@ enum LoginItem {
             status: \(statusText, privacy: .public)
             """)
 
-        // Depending on the case, macOS also reports a missing approval as an error.
-        if turnsOn, SMAppService.mainApp.status == .requiresApproval {
-            SMAppService.openSystemSettingsLoginItems()
-        } else if let failure {
-            show(failure, turnsOn: turnsOn)
+        switch result(turnsOn: turnsOn, status: SMAppService.mainApp.status) {
+        case .done: break
+        case .needsApproval: SMAppService.openSystemSettingsLoginItems()
+        case .failed: show(failure, turnsOn: turnsOn)
         }
     }
 
-    private static func show(_ error: any Error, turnsOn: Bool) {
+    enum Result { case done, needsApproval, failed }
+
+    /// Only the state afterwards counts. Depending on the case, macOS reports a missing
+    /// approval as an error or not at all.
+    nonisolated static func result(turnsOn: Bool, status: SMAppService.Status) -> Result {
+        switch (turnsOn, status) {
+        case (true, .enabled): .done
+        case (true, .requiresApproval): .needsApproval
+        case (true, _): .failed
+        case (false, let status): status == .enabled ? .failed : .done
+        }
+    }
+
+    private static func show(_ error: (any Error)?, turnsOn: Bool) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = turnsOn
             ? "\(AppInfo.name) could not be set to open at login."
             : "\(AppInfo.name) could not be removed from the login items."
-        alert.informativeText = error.localizedDescription
+        alert.informativeText = error?.localizedDescription ?? "macOS gave no reason."
         alert.runModal()
     }
 }

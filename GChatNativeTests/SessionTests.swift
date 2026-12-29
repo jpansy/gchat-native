@@ -79,7 +79,10 @@ import WebKit
         var hasAlert = false
         var duringCheck: () -> Void = {}
         var checks = 0, reloads = 0, notifications = 0, clears = 0
-        lazy var monitor = SessionMonitor(actions: .init(
+        /// What the app keeps between two runs.
+        var remembered = false
+        var startedAtLogin = false
+        lazy var monitor = SessionMonitor(wasOpen: startedAtLogin && remembered, actions: .init(
             check: { [unowned self] in
                 checks += 1
                 duringCheck()
@@ -90,6 +93,7 @@ import WebKit
             reload: { [unowned self] in reloads += 1 },
             showSignedOut: { [unowned self] in notifications += 1 },
             clearSignedOut: { [unowned self] in clears += 1 },
+            rememberOpen: { [unowned self] in remembered = $0 },
             sleep: { [clock] in try await clock.sleep($0) }
         ))
 
@@ -276,6 +280,68 @@ import WebKit
         world.monitor.pageChanged(to: .signIn)
         await world.clock.advance(10)
         #expect(world.notifications == 0)
+    }
+
+    @Test func notifiesOnceAfterAStartAtLoginWithoutASession() async {
+        world.remembered = true
+        world.startedAtLogin = true
+        world.monitor.start()
+        world.monitor.pageChanged(to: .signIn)
+        await world.clock.advance(4)
+        #expect(world.notifications == 0)
+        await world.clock.advance(1)
+        #expect(world.notifications == 1)
+        world.monitor.pageChanged(to: .signIn)
+        await world.clock.advance(600)
+        #expect(world.notifications == 1)
+        #expect(world.remembered)
+
+        world.monitor.pageChanged(to: .chat)
+        world.monitor.iconChanged(to: .none)
+        await world.clock.advance(5)
+        #expect(world.clears == 1)
+    }
+
+    @Test func notifiesWhenTheSignInPageComesAfterAFailedLoad() async {
+        world.remembered = true
+        world.startedAtLogin = true
+        world.monitor.pageChanged(to: .other)
+        await world.clock.advance(60)
+        #expect(world.notifications == 0)
+        world.monitor.pageChanged(to: .signIn)
+        await world.clock.advance(5)
+        #expect(world.notifications == 1)
+    }
+
+    @Test(arguments: [(true, false), (false, true), (false, false)])
+    func staysQuietAtOtherStarts(startedAtLogin: Bool, remembered: Bool) async {
+        world.remembered = remembered
+        world.startedAtLogin = startedAtLogin
+        world.monitor.pageChanged(to: .signIn)
+        await world.clock.advance(60)
+        #expect(world.notifications == 0)
+    }
+
+    @Test func staysQuietWhenTheUserSeesTheSignInPage() async {
+        world.remembered = true
+        world.startedAtLogin = true
+        world.isLooking = true
+        world.monitor.pageChanged(to: .signIn)
+        await world.clock.advance(5)
+        world.isLooking = false
+        world.monitor.pageChanged(to: .signIn)
+        await world.clock.advance(60)
+        #expect(world.notifications == 0)
+    }
+
+    @Test func remembersUntilTheUserSignsOut() async {
+        await world.open()
+        #expect(world.remembered)
+        world.monitor.userSignedOut()
+        #expect(!world.remembered)
+        world.monitor.pageChanged(to: .signIn)
+        await world.clock.advance(60)
+        #expect(!world.remembered && world.notifications == 0)
     }
 }
 

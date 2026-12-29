@@ -29,7 +29,7 @@ import WebKit
 
     private func window(_ states: States, at address: String) async throws -> ChatWindowController {
         let window = ChatWindowController(
-            notifier: SystemNotifier(), dataStore: .nonPersistent(), openExternally: { _ in }
+            notifier: SystemNotifier(), dataStore: .nonPersistent(), defaults: .tests, openExternally: { _ in }
         )
         window.pageIcon.onChange = { states.all.append($0) }
         window.webView.loadHTMLString("""
