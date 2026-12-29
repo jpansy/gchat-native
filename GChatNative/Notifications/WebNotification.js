@@ -7,6 +7,7 @@ function (handlerName, initialPermission, allowedHosts) {
   if (!handler) return;
 
   const maxOpen = 200;
+  /** Identifier to { notification, click, viaServiceWorker }. */
   const open = new Map();
   let permission = initialPermission;
 
@@ -58,7 +59,7 @@ function (handlerName, initialPermission, allowedHosts) {
         return;
       }
       open.delete(this.#identifier);
-      open.set(this.#identifier, () => this.#emit("click"));
+      open.set(this.#identifier, { notification: this, click: () => this.#emit("click") });
       if (open.size > maxOpen) open.delete(open.keys().next().value);
       send({
         type: "show",
@@ -85,7 +86,7 @@ function (handlerName, initialPermission, allowedHosts) {
     }
   }
 
-  window.addEventListener(`${handlerName}.click`, (event) => open.get(event.detail)?.());
+  window.addEventListener(`${handlerName}.click`, (event) => open.get(event.detail)?.click());
 
   Object.defineProperty(window, "Notification", {
     value: Notification, configurable: true, writable: true,
@@ -108,10 +109,34 @@ function (handlerName, initialPermission, allowedHosts) {
     };
   }
 
-  if (window.ServiceWorkerRegistration) {
+  // Google Chat shows its messages through the service worker registration, and
+  // its worker reports clicks back to the page. The system never calls that
+  // worker here, so report the click to the page directly.
+  if (window.ServiceWorkerRegistration && navigator.serviceWorker) {
+    const reportClick = (notification) => {
+      const data = { type: "notificationClick", notification: notification.data };
+      navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data }));
+      notification.close();
+    };
+
     ServiceWorkerRegistration.prototype.showNotification = async function (title, options) {
       report("showNotification");
-      new Notification(title, options);
+      if (permission !== "granted") throw new TypeError("Permission denied");
+      const notification = new Notification(title, options);
+      for (const entry of open.values()) {
+        if (entry.notification !== notification) continue;
+        entry.viaServiceWorker = true;
+        entry.click = () => reportClick(notification);
+      }
     };
+
+    ServiceWorkerRegistration.prototype.getNotifications = async function (filter) {
+      return [...open.values()]
+        .filter((entry) => entry.viaServiceWorker)
+        .map((entry) => entry.notification)
+        .filter((notification) => !filter?.tag || notification.tag === filter.tag);
+    };
+
+    navigator.serviceWorker.ready.then(() => report("serviceWorker.ready"));
   }
 }

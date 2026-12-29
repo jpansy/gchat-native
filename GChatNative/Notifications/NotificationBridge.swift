@@ -77,7 +77,7 @@ final class NotificationBridge: NSObject {
             frames.removeAll { $0.identifier == identifier }
             notifier.remove(identifier: identifier)
         case .used(let api):
-            logger.notice("Google Chat used \(api.rawValue, privacy: .public)")
+            logger.notice("Page notification API: \(api.rawValue, privacy: .public)")
         }
         return nil
     }

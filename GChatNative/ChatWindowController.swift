@@ -52,6 +52,8 @@ final class ChatWindowController: NSWindowController {
         configuration.applicationNameForUserAgent = SafariUserAgent.applicationName
         // Keep the page running at full speed while the window is closed.
         configuration.preferences.inactiveSchedulingPolicy = .none
+        // Google Chat plays its own sound and marks its notifications as silent.
+        configuration.mediaTypesRequiringUserActionForPlayback = []
         return configuration
     }
 

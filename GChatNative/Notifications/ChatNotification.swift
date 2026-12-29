@@ -35,6 +35,7 @@ enum NotificationAPI: String {
     case permissionsQuery = "permissions.query"
     case notification = "Notification"
     case showNotification
+    case serviceWorkerReady = "serviceWorker.ready"
 }
 
 struct ChatNotification: Equatable {

@@ -122,6 +122,30 @@ import WebKit
         #expect(recorder.messages.isEmpty)
     }
 
+    @Test func reportsAServiceWorkerNotificationClickToThePage() async throws {
+        let webView = try await page()
+        let result = try await run("""
+            const registration = ServiceWorkerRegistration.prototype;
+            const messages = [];
+            navigator.serviceWorker.addEventListener("message", (event) => messages.push(event.data));
+            await registration.showNotification.call({}, "Ada", { tag: "t1", data: "d1" });
+            await registration.showNotification.call({}, "Bob", { tag: "t2", data: "d2" });
+            new Notification("Not from the service worker", { tag: "t3" });
+            const all = await registration.getNotifications.call({});
+            const tagged = await registration.getNotifications.call({}, { tag: "t2" });
+            window.dispatchEvent(new CustomEvent(
+              "\(NotificationBridge.handlerName).click", { detail: "tag:t1" }
+            ));
+            const left = await registration.getNotifications.call({});
+            return JSON.stringify([
+              all.map((n) => n.tag), tagged.map((n) => n.data), messages, left.map((n) => n.tag),
+            ]);
+            """, in: webView)
+        #expect(result as? String == """
+            [["t1","t2"],["d2"],[{"type":"notificationClick","notification":"d1"}],["t2"]]
+            """)
+    }
+
     @Test func reportsEachUsedAPIOnce() async throws {
         let webView = try await page()
         _ = try await run("""
