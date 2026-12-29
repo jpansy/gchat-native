@@ -8,10 +8,13 @@ import WebKit
 final class ChatWindowController: NSWindowController {
     private static let logger = Logger(subsystem: AppInfo.logSubsystem, category: "web")
 
-    let webView: WKWebView
+    let webView: ChatWebView
     private let openExternally: (URL) -> Void
     private let bridge: NotificationBridge
     private let pageIcon: PageIconMonitor
+    private let selection = TextSelection()
+    private let session: SessionSignals
+    private let isThingsInstalled: () -> Bool
     private var signInRedirect = SignInRedirect()
     private let hintBar = HintBar()
     private let hintPolicy = NotificationHintPolicy()
@@ -20,18 +23,24 @@ final class ChatWindowController: NSWindowController {
         notifier: SystemNotifier,
         dataStore: WKWebsiteDataStore = .default(),
         openExternally: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
-        onUnreadChange: @escaping (UnreadState) -> Void = { _ in }
+        onUnreadChange: @escaping (UnreadState) -> Void = { _ in },
+        isThingsInstalled: @escaping () -> Bool = {
+            NSWorkspace.shared.urlForApplication(toOpen: URL(string: "things:///")!) != nil
+        }
     ) {
+        self.isThingsInstalled = isThingsInstalled
         self.openExternally = openExternally
         let configuration = Self.makeConfiguration()
         configuration.websiteDataStore = dataStore
         bridge = NotificationBridge(
-            notifier: notifier, otherScripts: [PageIconMonitor.userScript]
+            notifier: notifier, otherScripts: [PageIconMonitor.userScript, TextSelection.userScript]
         )
         bridge.install(in: configuration.userContentController)
         pageIcon = PageIconMonitor(onChange: onUnreadChange)
         pageIcon.install(in: configuration.userContentController)
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        selection.install(in: configuration.userContentController)
+        session = SessionSignals(store: dataStore.httpCookieStore)
+        webView = ChatWebView(frame: .zero, configuration: configuration)
         #if DEBUG
         webView.isInspectable = true
         #endif
@@ -53,6 +62,9 @@ final class ChatWindowController: NSWindowController {
         super.init(window: window)
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        webView.onSendToThings = { [weak self] in
+            Task { await self?.sendToThings() }
+        }
     }
 
     @available(*, unavailable)
@@ -144,6 +156,26 @@ final class ChatWindowController: NSWindowController {
         bridge.dispatchClick(identifier, in: webView)
     }
 
+    var canSendToThings: Bool { selection.exists }
+
+    func sendToThings() async {
+        guard let toDo = ThingsToDo(selection: await selection.text(in: webView), page: webView.url)
+        else { return }
+        guard isThingsInstalled() else {
+            showThingsIsMissing()
+            return
+        }
+        openExternally(toDo.url)
+    }
+
+    private func showThingsIsMissing() {
+        guard let window else { return }
+        let alert = NSAlert()
+        alert.messageText = "Things is not installed"
+        alert.informativeText = "Send to Things needs the Things app from Cultured Code."
+        alert.beginSheetModal(for: window)
+    }
+
     func confirmSignOut() {
         guard let window else { return }
         show()
@@ -224,6 +256,8 @@ extension ChatWindowController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        session.pageChanged(to: webView.url)
+        selection.reset()
         // Google Chat reports its state again once it has loaded.
         if !GoogleHosts.isChat(webView.url) {
             pageIcon.reset()

@@ -95,11 +95,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         chatWindow?.reload()
     }
 
+    @objc func sendToThings(_ sender: Any?) {
+        Task { await chatWindow?.sendToThings() }
+    }
+
     @objc func signOut(_ sender: Any?) {
         chatWindow?.confirmSignOut()
     }
 
     @objc func sendTestNotification(_ sender: Any?) {
         Task { await notifier.sendTestNotification() }
+    }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        guard menuItem.action == #selector(sendToThings) else { return true }
+        return chatWindow?.window?.isKeyWindow == true && chatWindow?.canSendToThings == true
     }
 }

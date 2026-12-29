@@ -32,6 +32,10 @@ enum MainMenu {
             menu.addItem(item("Copy", #selector(NSText.copy(_:)), "c"))
             menu.addItem(item("Paste", #selector(NSText.paste), "v"))
             menu.addItem(item("Select All", #selector(NSText.selectAll), "a"))
+            menu.addItem(.separator())
+            let send = item("Send to Things", #selector(AppDelegate.sendToThings), "t", target: target)
+            send.keyEquivalentModifierMask = [.control, .command]
+            menu.addItem(send)
         }
 
         add(to: main, title: "View") { menu in
