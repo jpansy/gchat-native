@@ -33,16 +33,20 @@ final class PageColorMonitor: NSObject {
                 getComputedStyle(document.documentElement).colorScheme === "normal"
                 && !document.querySelector("meta[name='color-scheme']");
 
-              const read = () => {
+              // The colors at the top edge from back to front, or undefined before there is a page.
+              const layers = () => {
                 if (!document.body) return undefined;
                 const elements = document.elementsFromPoint(innerWidth / 2, 0);
                 if (elements.length === 0) return undefined;
                 // The background of the body fills the whole page, even outside of the body.
                 if (!elements.includes(document.body)) elements.push(document.body);
+                const colors = elements.map(background).reverse();
+                return isWhiteByDefault() ? ["white", ...colors] : colors;
+              };
+
+              const mix = (colors) => {
                 context.clearRect(0, 0, 1, 1);
-                const layers = elements.map(background).reverse();
-                if (isWhiteByDefault()) layers.unshift("white");
-                for (const color of layers) {
+                for (const color of colors) {
                   context.fillStyle = color;
                   context.fillRect(0, 0, 1, 1);
                 }
@@ -52,14 +56,15 @@ final class PageColorMonitor: NSObject {
 
               let last;
               const report = () => {
-                const color = read();
-                if (color === undefined || String(color) === last) return;
-                last = String(color);
-                window.webkit.messageHandlers.\(handlerName).postMessage(color);
+                const colors = layers();
+                // Mixing costs much more than comparing, and the colors rarely change.
+                if (colors === undefined || colors.join() === last) return;
+                last = colors.join();
+                window.webkit.messageHandlers.\(handlerName).postMessage(mix(colors));
               };
               document.addEventListener("DOMContentLoaded", report);
               window.addEventListener("load", report);
-              setInterval(report, 250);
+              setInterval(report, 500);
             })();
             """,
         injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world
