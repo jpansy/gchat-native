@@ -26,6 +26,15 @@ jobs:
           xcodebuild -project gchat-native.xcodeproj -scheme gchat-native \
             -destination "platform=macOS" -derivedDataPath build \
             -resultBundlePath build/tests.xcresult test
+      # It runs only on a Mac with a user, but a change must not break it unnoticed.
+      - name: Build the check version
+        run: |
+          xcodebuild -project gchat-native.xcodeproj -scheme "gchat-native Check" \
+            -destination "platform=macOS" -derivedDataPath build build
+      - name: Compile the scripts
+        run: |
+          swiftc -swift-version 6 -typecheck CheckApp/CheckPlan.swift scripts/check-on-mac/main.swift
+          swiftc -swift-version 6 -typecheck GChatNative/Usage/UsageCounts.swift scripts/usage-report/main.swift
 
   release-build:
     name: Release build

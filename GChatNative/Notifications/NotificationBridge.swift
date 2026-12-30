@@ -13,6 +13,8 @@ final class NotificationBridge: NSObject {
     private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "notifications")
     private let notifier: SystemNotifier
     private let otherScripts: [WKUserScript]
+    /// Called when macOS has accepted a notification of the page.
+    var onShown: () -> Void = {}
     private(set) var permission = WebNotificationPermission.default
     /// The frames that created notifications, needed to report a click.
     private var frames: [(identifier: String, frame: WKFrameInfo)] = []
@@ -80,7 +82,7 @@ final class NotificationBridge: NSObject {
         case .show(let notification):
             logger.notice("Google Chat requested a notification")
             remember(notification.identifier, frame: frame)
-            await notifier.show(notification)
+            if await notifier.show(notification) { onShown() }
         case .close(let identifier):
             frames.removeAll { $0.identifier == identifier }
             notifier.remove(identifier: identifier)

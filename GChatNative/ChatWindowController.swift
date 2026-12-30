@@ -24,6 +24,9 @@ final class ChatWindowController: NSWindowController {
     private let hintBar = HintBar()
     private let hintPolicy: NotificationHintPolicy
     private let edges: ChatWindowEdges
+    let usage: UsageCounts
+    /// Nil while the window is open, also when it is minimized.
+    private var closedSince: Date?
     /// Stays false after a start at login until the user opens the window.
     private(set) var hasBeenShown = false
     var onFirstShow: () -> Void = {}
@@ -58,6 +61,8 @@ final class ChatWindowController: NSWindowController {
         edges: ChatWindowEdges = .init()
     ) {
         self.edges = edges
+        usage = UsageCounts(defaults: defaults, now: edges.now)
+        closedSince = edges.now()
         hintPolicy = NotificationHintPolicy(defaults: defaults)
         self.startedAtLogin = startedAtLogin
         self.defaults = defaults
@@ -95,11 +100,17 @@ final class ChatWindowController: NSWindowController {
         window.setFrameAutosaveName("ChatWindow")
 
         super.init(window: window)
+        window.delegate = self
         webView.navigationDelegate = self
         webView.uiDelegate = self
         pageIcon.onChange = { [weak self] state in
             self?.unreadState = state
             self?.session?.iconChanged(to: state)
+        }
+        pageIcon.onUnknownIcon = { [usage] in usage.add(.unknownIcon) }
+        bridge.onShown = { [weak self] in
+            guard let self else { return }
+            usage.addMessage(windowClosedSince: closedSince)
         }
         session = makeSessionMonitor()
         webView.onSendToThings = { [weak self] in
@@ -140,6 +151,7 @@ final class ChatWindowController: NSWindowController {
     func show() {
         let isFirstTime = !hasBeenShown
         hasBeenShown = true
+        closedSince = nil
         NSApp.activate()
         if window?.isMiniaturized == true {
             window?.deminiaturize(nil)
@@ -148,6 +160,15 @@ final class ChatWindowController: NSWindowController {
         if isFirstTime {
             Self.launchLogger.notice("Window shown for the first time")
             onFirstShow()
+        }
+    }
+
+    /// Waits a little, because macOS can open the window after the start. A user who opens
+    /// it that quickly counts as well.
+    func countLoginStart() {
+        Task { [weak self, edges] in
+            guard (try? await edges.sleep(.seconds(5))) != nil, let self else { return }
+            usage.add(window?.isVisible == true ? .loginStartWithWindow : .loginStartHidden)
         }
     }
 
@@ -212,24 +233,30 @@ final class ChatWindowController: NSWindowController {
     private func makeSessionMonitor() -> SessionMonitor {
         let wasOpen = startedAtLogin && defaults.bool(forKey: Self.wasOpenKey)
         return SessionMonitor(wasOpen: wasOpen, actions: .init(
-            check: { [weak self, edges] in
+            check: { [weak self, edges, usage] in
                 guard let store = self?.webView.configuration.websiteDataStore.httpCookieStore else {
                     return .init(result: .unclear, detail: "window closed")
                 }
-                return await edges.checkSignIn(await store.allCookies(), SafariUserAgent.full)
+                let outcome = await edges.checkSignIn(await store.allCookies(), SafariUserAgent.full)
+                switch outcome.result {
+                case .signedIn: usage.add(.checkSignedIn)
+                case .signedOut: usage.add(.checkSignedOut)
+                case .unclear: usage.add(.checkUnclear)
+                }
+                return outcome
             },
             hasAlert: { [weak self] in
                 guard let webView = self?.webView else { return false }
                 return await PageAlert.isShown(in: webView)
             },
-            isUserLooking: { [weak self] in
-                guard let self, let window else { return false }
-                return edges.isUserLooking(window)
-            },
+            isUserLooking: { [weak self] in self?.isUserLooking ?? false },
             reload: { [weak self] in self?.reload() },
             showSignedOut: { [weak self] in
                 self?.isSignedOut = true
-                Task { await self?.notifier.showSignedOut() }
+                Task {
+                    guard let self, await self.notifier.showSignedOut() else { return }
+                    self.usage.add(.signedOutNotice)
+                }
             },
             clearSignedOut: { [weak self] in
                 self?.isSignedOut = false
@@ -243,6 +270,9 @@ final class ChatWindowController: NSWindowController {
     private func updateDockDot() {
         onDockDotChange(unreadState == .unread || isSignedOut)
     }
+
+    /// Whether the window is visible and focused.
+    var isUserLooking: Bool { window.map(edges.isUserLooking) ?? false }
 
     var canSendToThings: Bool { selection.exists }
 
@@ -319,6 +349,12 @@ final class ChatWindowController: NSWindowController {
         retryTask?.cancel()
         retryTask = nil
         errorNavigation = nil
+    }
+}
+
+extension ChatWindowController: NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        closedSince = edges.now()
     }
 }
 

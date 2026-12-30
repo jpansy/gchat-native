@@ -72,8 +72,10 @@ func button(_ title: String, in view: NSView?) -> NSButton? {
             #expect(!app.window.canSendToThings)
             _ = try await app.chat.call("select('M1')", in: app.webView)
             try await app.expect("The selection is known") { app.window.canSendToThings }
-            app.window.show()
-            try await app.expect("The menu item is available") { app.delegate.validateMenuItem(item) }
+            #expect(!app.delegate.validateMenuItem(item))
+            // macOS does not give the focus to a test while someone uses another app.
+            app.isUserLooking = true
+            #expect(app.delegate.validateMenuItem(item))
             await app.window.sendToThings()
             let address = try #require(app.opened.first?.absoluteString.removingPercentEncoding)
             #expect(address.hasPrefix("things:///add?title=Chat: Team / Anna - Please review the PR"))
