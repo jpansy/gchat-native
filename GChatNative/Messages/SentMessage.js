@@ -2,7 +2,8 @@ function (allowedHosts) {
   "use strict";
 
   // Google Chat in WebKit can leave a message that the user has just sent hidden
-  // behind the input box, in Safari too. This scrolls to it. Google can rename the
+  // behind the input box, in Safari too. This scrolls to it, but gives way when the page
+  // scrolls by itself. Google can rename the
   // attribute at any time; then nothing happens.
   // A frame without its own address has the origin of the page around it.
   if (!allowedHosts.some((host) => self.origin === `https://${host}`)) return;
@@ -15,8 +16,12 @@ function (allowedHosts) {
   const maxWait = 5000;
   /** How long a message may grow, for example while a preview loads. */
   const maxGrowth = 2200;
-  /** Leaves Google Chat time to scroll by itself. */
-  const headStart = 100;
+  /** How long to wait in total for a list that does not stop moving. */
+  const maxUnrest = 3000;
+  /** The page has stopped scrolling when the list did not move or grow for this long. */
+  const calm = 150;
+  /** When to try again after the page has moved the list back. */
+  const secondTry = 2000;
 
   const isEmpty = (box) => (box.value ?? box.textContent).trim() === "";
   // An edited message has its input box inside the message.
@@ -47,15 +52,32 @@ function (allowedHosts) {
     return messages.slice(first).findLast((message) => !known.has(idOf(message))) ?? null;
   };
 
-  const show = (list, message) => {
+  /** How much of the message is out of view below. */
+  const hiddenPart = (list, message) => {
     const end = list === document.scrollingElement
       ? innerHeight : list.getBoundingClientRect().top + list.clientTop + list.clientHeight;
-    const hidden = message.getBoundingClientRect().bottom - end;
-    if (hidden <= 1) return;
+    return message.getBoundingClientRect().bottom - end;
+  };
+
+  const show = (list, message) => {
     const isLast = [...list.querySelectorAll(messageSelector)].at(-1) === message;
     // Behind the last message there can be a little space that belongs to it.
     const rest = list.scrollHeight - list.clientHeight;
-    list.scrollBy({ top: isLast ? rest : hidden, behavior: "instant" });
+    list.scrollBy({ top: isLast ? rest : hiddenPart(list, message), behavior: "instant" });
+  };
+
+  /**
+   * The message each list was last scrolled to, as { id, stop, isDone }. Clicks can start
+   * several runs for one message, and only one of them may scroll.
+   */
+  const shown = new WeakMap();
+
+  /** Whether another run takes care of this message, also while the page replaces it. */
+  const isTaken = (list, id) => {
+    const other = shown.get(list);
+    if (!other) return false;
+    return other.id === id
+      || (!other.isDone && !list.querySelector(`[${idAttribute}="${CSS.escape(other.id)}"]`));
   };
 
   /** Called before the page learns about the key or the click. */
@@ -65,9 +87,16 @@ function (allowedHosts) {
     const known = new Set([...list.querySelectorAll(messageSelector)].map(idOf));
     const start = performance.now();
     let appeared = null;
+    let run = null;
+    let last = null;
+    let lastChange = 0;
+    /** Where this script has scrolled to. */
+    let target = null;
+    let wasMovedBack = false;
 
     const stop = () => {
       clearInterval(timer);
+      if (run) run.isDone = true;
       for (const type of ["wheel", "touchmove", "keydown", "mousedown"]) {
         removeEventListener(type, onInput, true);
       }
@@ -75,15 +104,45 @@ function (allowedHosts) {
     const onInput = (event) => {
       if (isScrolling(event, list)) stop();
     };
+
+    const isCalm = (now) => {
+      const state = [list.scrollTop, list.scrollHeight, list.clientHeight].join();
+      if (state !== last) lastChange = now;
+      last = state;
+      return now - lastChange >= calm;
+    };
+
+    /** The end of the list also moves up when the list gets shorter. That is no conflict. */
+    const isMovedBack = () =>
+      target !== null && list.scrollTop < Math.min(target, list.scrollHeight - list.clientHeight) - 1;
+
     const timer = setInterval(() => {
       const now = performance.now();
-      if (now - (appeared ?? start) > (appeared === null ? maxWait : maxGrowth)) return stop();
+      if (appeared === null && now - start > maxWait) return stop();
       // The page may also replace the input box after sending.
       if (appeared === null && box.isConnected && !isEmpty(box)) return;
       const message = newMessage(list, known);
-      if (!message) return;
-      appeared ??= now;
-      if (now - appeared >= headStart) show(list, message);
+      if (appeared === null) {
+        if (!message || isTaken(list, idOf(message))) return;
+        shown.get(list)?.stop();
+        run = { id: idOf(message), stop, isDone: false };
+        shown.set(list, run);
+        appeared = now;
+      }
+      const age = now - appeared;
+      const isListCalm = isCalm(now);
+      if (message) {
+        run.id = idOf(message);
+        const isHidden = hiddenPart(list, message) > 1;
+        if (isHidden && isMovedBack()) wasMovedBack = true;
+        // Scrolling against the page would make the list jump back and forth.
+        if (isHidden && isListCalm && (!wasMovedBack || age >= secondTry)) {
+          show(list, message);
+          target = list.scrollTop;
+          if (wasMovedBack) return stop();
+        }
+      }
+      if (age > (isListCalm ? maxGrowth : maxUnrest)) stop();
     }, interval);
     for (const type of ["wheel", "touchmove", "keydown", "mousedown"]) {
       addEventListener(type, onInput, { capture: true, passive: true });

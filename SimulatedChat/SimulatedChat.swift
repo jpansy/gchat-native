@@ -172,7 +172,11 @@ final class SimulatedChat {
           },
         };
         const conversation = {
-          count: 0, scrollsItself: false, endsBefore: 0, growsTo: 0,
+          count: 0, scrollsItself: false, endsBefore: 0, growsTo: 0, height: 0,
+          /** What the page does with its list after a new message, or null. */
+          afterAdd: null,
+          /** How often the page found its list moved by someone else. */
+          moved: 0,
           list: (name) => document.getElementById(name),
           box: (name) => document.getElementById(name + "Box"),
           /** Twenty messages in each list, scrolled to the end. */
@@ -186,9 +190,48 @@ final class SimulatedChat {
             const message = document.createElement("div");
             message.dataset.messageMultiplatItemId = `S${++this.count}`;
             const list = this.list(name);
+            if (this.height) message.style.height = this.height + "px";
             isFirst ? list.prepend(message) : list.append(message);
             if (this.scrollsItself) list.scrollTop = list.scrollHeight - list.clientHeight - this.endsBefore;
+            if (!isFirst) this.afterAdd?.(name);
             if (this.growsTo) setTimeout(() => { message.style.height = this.growsTo + "px"; }, 800);
+          },
+          /** Puts the list where the page wants it, and notices if it was somewhere else. */
+          place(list, top, expected) {
+            if (Math.abs(list.scrollTop - expected) > 1) this.moved++;
+            list.scrollTop = top;
+            return list.scrollTop;
+          },
+          /** Scrolls every 100 ms to the same place before the end. */
+          pull(name, before, duration) {
+            const list = this.list(name), start = Date.now();
+            const target = () => list.scrollHeight - list.clientHeight - before;
+            let top = this.place(list, target(), list.scrollTop);
+            const timer = setInterval(() => {
+              if (Date.now() - start > duration) return clearInterval(timer);
+              top = this.place(list, target(), top);
+            }, 100);
+          },
+          /** Scrolls in small steps to a place before the end. */
+          glide(name, before, duration) {
+            const list = this.list(name), start = Date.now(), from = list.scrollTop;
+            const way = list.scrollHeight - list.clientHeight - before - from;
+            let top = from;
+            const timer = setInterval(() => {
+              const part = Math.min((Date.now() - start) / duration, 1);
+              top = this.place(list, from + way * part, top);
+              if (part === 1) clearInterval(timer);
+            }, 16);
+          },
+          /** Builds the list again and keeps its position. */
+          rebuild(name, times) {
+            const list = this.list(name), top = list.scrollTop;
+            const timer = setInterval(() => {
+              if (Math.abs(list.scrollTop - top) > 1) this.moved++;
+              list.replaceChildren(...[...list.children].map((message) => message.cloneNode(true)));
+              list.scrollTop = top;
+              if (--times === 0) clearInterval(timer);
+            }, 300);
           },
           post(name) {
             this.box(name).textContent = "";

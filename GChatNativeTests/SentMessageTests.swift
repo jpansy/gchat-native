@@ -7,10 +7,14 @@ import WebKit
 @Suite struct SentMessageTests {
     /// Runs steps in the page. `wait` and `until` are functions there. WebKit slows down
     /// the timers of a window that is not on the screen, so the steps need generous times.
-    private func run(_ steps: String, page: String = SimulatedChat.chatPage) async throws -> [Int] {
+    private func run(
+        _ steps: String, page: String = SimulatedChat.chatPage, onScreen: Bool = false
+    ) async throws -> [Int] {
         let window = ChatWindowController(
             notifier: SystemNotifier(), dataStore: .nonPersistent(), defaults: .tests, openExternally: { _ in }
         )
+        if onScreen { window.window?.orderFrontRegardless() }
+        defer { window.window?.close() }
         window.webView.loadHTMLString(page, baseURL: URL(string: "https://chat.google.com/app/home"))
         for _ in 0..<100 where window.webView.isLoading { try await Task.sleep(for: .milliseconds(50)) }
         let result = try await window.webView.callAsyncJavaScript(
@@ -75,6 +79,85 @@ import WebKit
             await wait(2500); return [chat.count, chat.hidden('messages')];
             """)
         #expect(result == [41, 20])
+    }
+
+    // MARK: - The page scrolls as well. These need a window on the screen: with slow timers
+    // there would be no back and forth to find.
+
+    @Test(arguments: [5, 20, 100])
+    func givesWayToAPageThatMovesTheListBack(before: Int) async throws {
+        let result = try await run("""
+            chat.afterAdd = (name) => chat.pull(name, \(before), 10000);
+            chat.send('messages'); await until(() => chat.moved > 0); await wait(4000);
+            return [chat.moved, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect((1...2).contains(result[0]))
+        #expect(result[1] == before)
+    }
+
+    @Test func showsTheMessageOnceThePageStopsMovingTheListBack() async throws {
+        let result = try await run("""
+            chat.afterAdd = (name) => chat.pull(name, 20, 1000);
+            chat.send('messages'); await until(() => chat.count > 40); await wait(3000);
+            return [chat.moved, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [1, 0])
+    }
+
+    @Test func waitsUntilThePageHasFinishedScrolling() async throws {
+        let result = try await run("""
+            chat.height = 200; chat.afterAdd = (name) => chat.glide(name, 60, 600);
+            chat.send('messages'); await until(() => isShown('messages')); await wait(500);
+            return [chat.moved, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [0, 0])
+    }
+
+    @Test func givesWayToAListThatIsBuiltAgain() async throws {
+        let result = try await run("""
+            chat.afterAdd = (name) => chat.rebuild(name, 3);
+            chat.send('messages'); await until(() => chat.count > 40); await wait(3000);
+            return [chat.moved, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [1, 0])
+    }
+
+    @Test func doesNotTryAgainIfTheUserScrolls() async throws {
+        let result = try await run("""
+            chat.afterAdd = (name) => chat.pull(name, 20, 1000);
+            chat.send('messages'); await until(() => chat.moved > 0);
+            chat.list('messages').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -50 }));
+            await wait(3500); return [chat.moved, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [1, 20])
+    }
+
+    /// Every click with a draft starts to wait for a message.
+    @Test func scrollsOnceForSeveralClicks() async throws {
+        let result = try await run("""
+            chat.afterAdd = (name) => chat.pull(name, 20, 10000); chat.type('messages', 'Hello');
+            for (let i = 0; i < 5; i++) document.body.click();
+            chat.press('messages'); await until(() => chat.moved > 0); await wait(4000);
+            return [chat.moved];
+            """, onScreen: true)
+        #expect((1...2).contains(result[0]))
+    }
+
+    @Test func showsTwoMessagesSentQuickly() async throws {
+        let result = try await run("""
+            chat.send('messages'); await wait(100); chat.send('messages');
+            await until(() => chat.count > 41 && isShown('messages'));
+            return [chat.count, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [42, 0])
+    }
+
+    @Test func leavesTheListAloneAfterwards() async throws {
+        let result = try await run("""
+            chat.send('messages'); await until(() => isShown('messages')); await wait(3500);
+            chat.list('messages').scrollTop -= 30; await wait(1000); return [chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [30])
     }
 
     /// Each of these leaves the new message hidden.
