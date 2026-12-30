@@ -102,7 +102,7 @@ final class SimulatedChat {
     }
 
     static let signInPage = """
-        <!DOCTYPE html><title>Sign in</title>
+        <!DOCTYPE html><title>Sign in</title><style>body { background: rgb(240, 244, 249); }</style>
         <link rel="icon" href="https://www.google.com/favicon.ico"><p>Sign in</p>
         """
 
@@ -115,13 +115,19 @@ final class SimulatedChat {
         <head><title>Chat</title>
         <link rel="icon" href="https://www.gstatic.com/dynamite/images/favicons_1/chat_2026_logo_favicon_no_dot_16px.png">
         <style>
-          body { margin: 0; }
+          body { margin: 0; background: white; }
+          header { height: 64px; background: rgb(248, 250, 253); }
+          [data-theme=dark] header { background: rgb(30, 31, 32); }
+          @media (prefers-color-scheme: dark) {
+            [data-theme=system] header { background: rgb(30, 31, 32); }
+          }
           section { float: left; width: 200px; }
           .list { height: 300px; overflow-y: auto; }
           .list > div { height: 40px; overflow: hidden; }
           .list p { margin: 0; }
         </style>
         </head>
+        <header></header>
         <div data-group-id="space/AAAA"><bdi>Team</bdi></div>
         <section data-group-id="space/AAAA"><div data-topic-id="TTTT" class="list" id="messages"></div>
           <div id="messagesBox" contenteditable="true"></div><button id="messagesSend">Send</button></section>
@@ -153,6 +159,7 @@ final class SimulatedChat {
               {}, sender, { body: text, tag: id, silent, data: { id } });
           },
           read() { this.setIcon("no_dot"); },
+          setTheme(name) { document.documentElement.dataset.theme = name; },
           showAlert() {
             const alert = document.createElement("div");
             alert.setAttribute("role", "alertdialog");
