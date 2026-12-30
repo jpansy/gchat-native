@@ -22,6 +22,8 @@ function (allowedHosts) {
       a preview loads. */
   const lookAfter = 2200;
   const lookUntil = 4900;
+  /** A message that slid back can be hidden by a little more than its height. */
+  const tolerance = 20;
   /** The page has stopped scrolling when the list did not move or grow for this long. */
   const calm = 300;
 
@@ -84,9 +86,14 @@ function (allowedHosts) {
 
     let entry = held.get(area);
     if (!entry) {
-      const before = area.style.minHeight;
+      /** What the page has set itself, and what this script has set. */
+      let original = area.style.minHeight;
+      let own = null;
       const keep = () => {
-        if (area.offsetHeight > 0) area.style.minHeight = getComputedStyle(area).height;
+        if (area.offsetHeight === 0) return;
+        if (own !== null && area.style.minHeight !== own) original = area.style.minHeight;
+        area.style.minHeight = getComputedStyle(area).height;
+        own = area.style.minHeight;
       };
       const observer = new ResizeObserver(keep);
       keep();
@@ -96,7 +103,8 @@ function (allowedHosts) {
         end: () => {
           observer.disconnect();
           held.delete(area);
-          area.style.minHeight = before;
+          if (area.style.minHeight !== own) return;
+          area.style.minHeight = original;
           if (area.getAttribute("style") === "") area.removeAttribute("style");
         },
       };
@@ -130,7 +138,9 @@ function (allowedHosts) {
     if (!list) return;
     const known = new Set([...list.querySelectorAll(messageSelector)].map(idOf));
     const start = performance.now();
-    const release = holdHeight(list);
+    // The page may replace something as soon as it learns about the key or the click.
+    let release = holdHeight(list);
+    /** Whether the height is held, or will be once the page has sent the message. */
     let isHolding = true;
     let appeared = null;
     let run = null;
@@ -143,9 +153,13 @@ function (allowedHosts) {
     let last = null;
     let lastChange = 0;
 
+    const letGo = () => {
+      release?.();
+      release = null;
+    };
     const endHold = () => {
       isHolding = false;
-      release();
+      letGo();
     };
     const stop = () => {
       clearInterval(timer);
@@ -178,7 +192,7 @@ function (allowedHosts) {
     const look = (message) => {
       const hidden = hiddenPart(list, message);
       // If the message was visible and is far away now, something led the user elsewhere.
-      const isElsewhere = wasVisible && hidden > message.offsetHeight;
+      const isElsewhere = wasVisible && hidden > message.offsetHeight + tolerance;
       if (hidden > 1 && !isElsewhere) show(list, message);
     };
 
@@ -186,8 +200,12 @@ function (allowedHosts) {
       const now = performance.now();
       if (appeared === null && now - start > maxWait) return stop();
       // The page may also replace the input box after sending.
-      if (appeared === null && box.isConnected && !isEmpty(box)) return;
+      if (appeared === null && box.isConnected && !isEmpty(box)) return letGo();
       wait.isWaiting = false;
+      // Without the messages from before, the list shows another conversation.
+      const isSameList = [...list.querySelectorAll(messageSelector)].some((item) => known.has(idOf(item)));
+      if (!isSameList) endHold();
+      if (isHolding) release ??= holdHeight(list);
       const message = newMessage(list, known);
       if (appeared === null) {
         if (!message || isTaken(list, idOf(message))) return;

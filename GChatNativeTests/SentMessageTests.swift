@@ -270,6 +270,33 @@ private func run(
         #expect(result == [0, 1, 0])
     }
 
+    /// A click with a draft can do anything else, such as deleting messages or opening another
+    /// conversation in the same list.
+    @Test(arguments: [
+        "for (let i = 0; i < 3; i++) chat.area('messages').lastElementChild.remove();",
+        """
+        chat.box('messages').textContent = ''; chat.area('messages').replaceChildren();
+        for (let i = 0; i < 3; i++) chat.add('messages');
+        """,
+    ])
+    func doesNotHoldTheHeightIfNothingIsSent(step: String) async throws {
+        let result = try await run("""
+            chat.type('messages', 'Draft'); document.body.click(); \(step) await wait(300);
+            const area = chat.area('messages');
+            return [area.hasAttribute('style') ? 1 : 0, area.offsetHeight - area.children.length * 40];
+            """, onScreen: true)
+        #expect(result == [0, 0])
+    }
+
+    @Test func keepsAStyleThatThePageSetsMeanwhile() async throws {
+        let result = try await run("""
+            \(Self.realPage) const style = chat.area('messages').style; chat.send('messages');
+            await until(() => chat.count > 40); style.minHeight = '10px'; await wait(2000);
+            return [parseInt(style.minHeight)];
+            """, onScreen: true)
+        #expect(result == [10])
+    }
+
     // MARK: - The page moves the list in other ways
 
     @Test(arguments: [20, 100])
