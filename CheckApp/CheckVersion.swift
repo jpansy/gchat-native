@@ -158,11 +158,8 @@ final class CheckVersion {
         } else if isAllowed {
             record(.signOut, .notRun, "there was no notification to remove")
         } else {
-            // macOS refuses apps in temporary folders without asking.
-            let reason = await permission() == .denied
-                ? "notifications are turned off for gchat-native Check in System Settings"
-                : "nobody has allowed notifications for gchat-native Check yet, or macOS did not ask "
-                    + "because the app is in a temporary folder"
+            let reason = "notifications are not allowed for gchat-native Check; allow them in System "
+                + "Settings (macOS always refuses apps in a temporary folder)"
             for check in [Check.message, .testNotification, .signOut] { record(check, .notRun, reason) }
         }
 
