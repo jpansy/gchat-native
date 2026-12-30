@@ -93,6 +93,19 @@ import WebKit
         }
     }
 
+    /// Real macOS does this a moment after leaving full screen.
+    @Test func theButtonsStayRightWhenMacOSRemovesTheirAppearance() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            useAppearance(.darkAqua, in: app)
+            try await app.expect("The header is light") { color(app) == Self.light }
+            #expect(hasLightButtons(app) == false)
+            app.window.window?.standardWindowButton(.closeButton)?.superview?.appearance = nil
+            #expect(hasLightButtons(app) == true)
+            try await app.expect("The buttons match the page again") { hasLightButtons(app) == false }
+        }
+    }
+
     @Test func fullScreenHasANormalTitleBar() async throws {
         try await withSimulatedApp { app in
             try await app.startSignedIn()

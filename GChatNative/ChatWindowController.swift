@@ -17,6 +17,7 @@ final class ChatWindowController: NSWindowController {
     /// The color at the top edge of the page, or nil if it is not known.
     private var topColor: NSColor? { didSet { updateTitleBar() } }
     private var isFullScreen = false { didSet { updateTitleBar() } }
+    private var buttonAppearance: NSKeyValueObservation?
     private let selection = TextSelection()
     private var session: SessionMonitor?
     private let notifier: SystemNotifier
@@ -120,6 +121,11 @@ final class ChatWindowController: NSWindowController {
         }
         pageColor.onChange = { [weak self] in self?.topColor = $0 }
         updateTitleBar()
+        // macOS removes the appearance of the title bar shortly after leaving full screen.
+        buttonAppearance = window.standardWindowButton(.closeButton)?.observe(\.effectiveAppearance) {
+            [weak self] _, _ in
+            Task { @MainActor in self?.updateTitleBar() }
+        }
         pageIcon.onUnknownIcon = { [usage] in usage.add(.unknownIcon) }
         bridge.showsMessages = { NotificationChoice.current(in: defaults) == .allMessages }
         bridge.onShown = { [weak self] in
@@ -172,8 +178,12 @@ final class ChatWindowController: NSWindowController {
         window.titlebarAppearsTransparent = !isFullScreen
         // The buttons have to stand out from the page, whatever macOS uses. Only their own view
         // changes: the page would take a change of the whole window as one of the system setting.
-        window.standardWindowButton(.closeButton)?.superview?.appearance =
-            isFullScreen ? nil : topColor.flatMap(Self.appearance)
+        let titleBar = window.standardWindowButton(.closeButton)?.superview
+        let appearance = isFullScreen ? nil : topColor.flatMap(Self.appearance)
+        // Setting the same one again would be reported as a change, without an end.
+        if titleBar?.appearance?.name != appearance?.name {
+            titleBar?.appearance = appearance
+        }
     }
 
     private static func appearance(for color: NSColor) -> NSAppearance? {
