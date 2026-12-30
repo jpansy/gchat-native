@@ -76,6 +76,13 @@ for arch in arm64 x86_64; do
     lipo "$app/Contents/MacOS/$app_name" -verify_arch "$arch" || fail "$arch is missing"
 done
 
+step "Looking for test code"
+# Names that only the simulated page and the check version contain.
+for marker in SimulatedSession SimulatedChat CheckVersion CheckRun; do
+    grep -rqwF "$marker" SimulatedChat CheckApp || fail "the marker $marker is out of date"
+    if grep -rqaF "$marker" "$app"; then fail "the app contains test code: $marker"; fi
+done
+
 step "Signing the app"
 sign() {
     codesign --force ${sign_options[@]+"${sign_options[@]}"} --sign "$identity" "$@"

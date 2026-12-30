@@ -69,8 +69,22 @@ Some tests start the whole app with a simulated Google Chat page from `Simulated
 need no network connection and no account, and open windows for a moment. They cannot
 notice when Google changes the real page. Then `SimulatedChat` has to be adapted too.
 
+On a Mac, one more command checks what these tests cannot: whether macOS really lists the
+notifications, shows the dot on the Dock icon, keeps the sign-in after a restart, and
+starts the app without a window at login.
+
+```bash
+scripts/check-on-mac.sh
+```
+
+It builds a separate app, `gchat-native Check`, with its own data, so it does not touch an
+installed gchat-native. It takes about a minute, opens windows for a moment and loads
+Google's sign-in page without typing anything. Allow its notifications the first time.
+Every check ends as passed, failed or not run, and the command fails unless all passed.
+
 GitHub runs the tests, an unsigned release build and a search for secrets on every pull
-request. All three must pass before a change is merged.
+request. The release build also fails if it contains any code of the simulated page or
+the check version. All three must pass before a change is merged.
 
 The app icon is drawn by a script. To change it, edit the script and run:
 
