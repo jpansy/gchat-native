@@ -48,7 +48,7 @@ import WebKit
             }
             let hint = try #require(content.subviews.first { $0 is HintBar })
             let button = try #require(window.standardWindowButton(.closeButton))
-            func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
+            @MainActor func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
 
             for size in [window.contentMinSize, NSSize(width: 1000, height: 700)] {
                 window.setContentSize(size)
@@ -162,10 +162,13 @@ import WebKit
     }
 
     @Test func otherValuesAreNoColor() {
+        // WebKit passes on numbers as objects of Foundation.
+        @MainActor func color(_ values: Any...) -> NSColor? { PageColorMonitor.color(from: NSArray(array: values)) }
+        #expect(color(0, 0, 255) == NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+        #expect(color(1, 2) == nil)
+        #expect(color(1, 2, 300) == nil)
+        #expect(color("1", "2", "3") == nil)
         #expect(PageColorMonitor.color(from: NSNull()) == nil)
-        #expect(PageColorMonitor.color(from: [1, 2]) == nil)
-        #expect(PageColorMonitor.color(from: [1, 2, 300]) == nil)
         #expect(PageColorMonitor.color(from: "rgb(1, 2, 3)") == nil)
-        #expect(PageColorMonitor.color(from: [0, 0, 255]) == NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
     }
 }
