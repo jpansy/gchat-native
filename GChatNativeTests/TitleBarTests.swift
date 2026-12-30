@@ -67,6 +67,60 @@ import WebKit
         }
     }
 
+    @Test func aDoubleClickOnTheTitleBarZoomsTheWindow() async throws {
+        // Only for this run of the tests, whatever the Mac is set to.
+        let domain = UserDefaults.argumentDomain
+        let before = UserDefaults.standard.volatileDomain(forName: domain)
+        var arguments = before
+        arguments["AppleActionOnDoubleClick"] = "Maximize"
+        UserDefaults.standard.setVolatileDomain(arguments, forName: domain)
+        defer { UserDefaults.standard.setVolatileDomain(before, forName: domain) }
+
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            let window = try #require(app.window.window)
+            window.setContentSize(window.contentMinSize)
+            let frame = window.frame
+            let place = NSPoint(x: frame.width / 2, y: frame.height - 16)
+            for click in 1...2 {
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    let event = try #require(NSEvent.mouseEvent(
+                        with: type, location: place, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                        context: nil, eventNumber: 0, clickCount: click, pressure: 1
+                    ))
+                    NSApp.postEvent(event, atStart: false)
+                }
+            }
+            try await app.expect("The window is larger") {
+                window.frame.width > frame.width && window.frame.height > frame.height
+            }
+        }
+    }
+
+    @Test func clicksReachTheTitleBarAndItsButtons() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            let window = try #require(app.window.window)
+            let close = try #require(window.standardWindowButton(.closeButton))
+            let titleBar = try #require(close.superview)
+            let root = try #require(titleBar.window?.contentView?.superview)
+            for size in [NSSize(width: 1000, height: 700), window.contentMinSize] {
+                window.setContentSize(size)
+                root.layoutSubtreeIfNeeded()
+                for x in [size.width / 2, size.width - 20] {
+                    let hit = root.hitTest(NSPoint(x: x, y: root.bounds.height - 16))
+                    #expect(hit?.isDescendant(of: titleBar) == true)
+                }
+                for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                    let button = try #require(window.standardWindowButton(type))
+                    let center = NSPoint(x: button.bounds.midX, y: button.bounds.midY)
+                    #expect(root.hitTest(button.convert(center, to: root))?.isDescendant(of: button) == true)
+                }
+            }
+        }
+    }
+
     /// Whether the window buttons are drawn for a dark background.
     private func hasLightButtons(_ app: SimulatedApp) -> Bool? {
         app.window.window?.standardWindowButton(.closeButton)

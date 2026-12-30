@@ -121,6 +121,7 @@ final class ChatWindowController: NSWindowController {
         }
         pageColor.onChange = { [weak self] in self?.topColor = $0 }
         updateTitleBar()
+        addClickArea(to: window)
         // macOS removes the appearance of the title bar shortly after leaving full screen.
         buttonAppearance = window.standardWindowButton(.closeButton)?.observe(\.effectiveAppearance) {
             [weak self] _, _ in
@@ -184,6 +185,15 @@ final class ChatWindowController: NSWindowController {
         if titleBar?.appearance?.name != appearance?.name {
             titleBar?.appearance = appearance
         }
+    }
+
+    /// A transparent title bar does not get clicks beside its buttons, so a double-click would do
+    /// nothing. An empty view takes them, and the title bar then does what macOS is set to.
+    private func addClickArea(to window: NSWindow) {
+        guard let titleBar = window.standardWindowButton(.closeButton)?.superview else { return }
+        let area = NSView(frame: titleBar.bounds)
+        area.autoresizingMask = [.width, .height]
+        titleBar.addSubview(area, positioned: .below, relativeTo: nil)
     }
 
     private static func appearance(for color: NSColor) -> NSAppearance? {
