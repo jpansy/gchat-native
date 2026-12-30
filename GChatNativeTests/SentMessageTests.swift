@@ -305,6 +305,22 @@ private func run(
         #expect(result == [0, 0])
     }
 
+    /// The page unloads the oldest messages when it adds a new one.
+    @Test func theListStaysIfThePageUnloadsOldMessages() async throws {
+        let result = try await run("""
+            \(Self.realPage) const area = chat.area('messages');
+            chat.afterAdd = (name) => {
+              for (let i = 0; i < 2; i++) area.firstElementChild.remove();
+              chat.list(name).scrollTop = 1e6;
+            };
+            chat.send('messages'); await until(() => chat.count > 40); await wait(200);
+            const isHeld = area.style.minHeight !== '', way = chat.track('messages');
+            await wait(2500);
+            return [isHeld ? 1 : 0, area.children.length, way.down, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [1, 19, 0, 0])
+    }
+
     /// The page uses the list for something shorter that still has some of the messages,
     /// and puts a new input box in the place of the old one.
     @Test(arguments: [

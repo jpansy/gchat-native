@@ -208,10 +208,10 @@ function (allowedHosts) {
       // The page may also replace the input box after sending.
       if (appeared === null && box.isConnected && !isEmpty(box)) return letGo();
       wait.isWaiting = false;
-      // One message can be missing because it was deleted. Without several of them, the list
-      // shows something else, for example another conversation, and needs its own height.
+      // Some messages can be missing because they were deleted or unloaded. Without most of
+      // them, the list shows something else, and needs its own height.
       const present = new Set([...list.querySelectorAll(messageSelector)].map(idOf));
-      if ([...known].filter((id) => !present.has(id)).length > 1) endHold();
+      if ([...known].filter((id) => present.has(id)).length < known.size / 2) endHold();
       if (isHolding) release ??= holdHeight(list);
       const message = newMessage(list, known);
       if (appeared === null) {
