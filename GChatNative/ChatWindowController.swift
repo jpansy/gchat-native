@@ -14,6 +14,9 @@ final class ChatWindowController: NSWindowController {
     private let bridge: NotificationBridge
     let pageIcon: PageIconMonitor
     private let pageColor = PageColorMonitor()
+    /// The color at the top edge of the page, or nil if it is not known.
+    private var topColor: NSColor? { didSet { updateTitleBar() } }
+    private var isFullScreen = false { didSet { updateTitleBar() } }
     private let selection = TextSelection()
     private var session: SessionMonitor?
     private let notifier: SystemNotifier
@@ -98,11 +101,8 @@ final class ChatWindowController: NSWindowController {
         )
         // macOS still uses the title, for example in the Window menu and for VoiceOver.
         window.title = AppInfo.name
-        // The background of the window shows through and gets the color of the page. The page
-        // itself stays below the title bar, so that the buttons cover nothing.
         window.titleVisibility = .hidden
         window.titlebarSeparatorStyle = .none
-        window.titlebarAppearsTransparent = true
         window.contentMinSize = NSSize(width: 480, height: 400)
         window.isReleasedWhenClosed = false
         hintBar.isHidden = true
@@ -118,9 +118,8 @@ final class ChatWindowController: NSWindowController {
             self?.unreadState = state
             self?.session?.iconChanged(to: state)
         }
-        pageColor.onChange = { [weak window] color in
-            window?.backgroundColor = color ?? .windowBackgroundColor
-        }
+        pageColor.onChange = { [weak self] in self?.topColor = $0 }
+        updateTitleBar()
         pageIcon.onUnknownIcon = { [usage] in usage.add(.unknownIcon) }
         bridge.showsMessages = { NotificationChoice.current(in: defaults) == .allMessages }
         bridge.onShown = { [weak self] in
@@ -161,6 +160,26 @@ final class ChatWindowController: NSWindowController {
         // Google Chat plays its own sound and marks its notifications as silent.
         configuration.mediaTypesRequiringUserActionForPlayback = []
         return configuration
+    }
+
+    /// The background of the window shows through the title bar and has the color of the page.
+    /// The page itself stays below the title bar, so that the buttons cover nothing.
+    ///
+    /// In full screen macOS shows the title bar above the page. A normal one covers it.
+    private func updateTitleBar() {
+        guard let window else { return }
+        window.backgroundColor = topColor ?? .windowBackgroundColor
+        window.titlebarAppearsTransparent = !isFullScreen
+        // The buttons have to stand out from the page, whatever macOS uses. Only their own view
+        // changes: the page would take a change of the whole window as one of the system setting.
+        window.standardWindowButton(.closeButton)?.superview?.appearance =
+            isFullScreen ? nil : topColor.flatMap(Self.appearance)
+    }
+
+    private static func appearance(for color: NSColor) -> NSAppearance? {
+        guard let color = color.usingColorSpace(.sRGB) else { return nil }
+        let brightness = 0.299 * color.redComponent + 0.587 * color.greenComponent + 0.114 * color.blueComponent
+        return NSAppearance(named: brightness < 0.5 ? .darkAqua : .aqua)
     }
 
     func show() {
@@ -372,6 +391,10 @@ extension ChatWindowController: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         closedSince = edges.now()
     }
+
+    func windowWillEnterFullScreen(_ notification: Notification) { isFullScreen = true }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { isFullScreen = false }
+    func windowDidExitFullScreen(_ notification: Notification) { isFullScreen = false }
 }
 
 extension ChatWindowController: WKNavigationDelegate {

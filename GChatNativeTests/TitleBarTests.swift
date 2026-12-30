@@ -67,6 +67,55 @@ import WebKit
         }
     }
 
+    /// Whether the window buttons are drawn for a dark background.
+    private func hasLightButtons(_ app: SimulatedApp) -> Bool? {
+        app.window.window?.standardWindowButton(.closeButton)
+            .map { $0.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+    }
+
+    private func isPageDark(_ app: SimulatedApp) async throws -> Bool? {
+        try await app.webView.evaluateJavaScript("matchMedia('(prefers-color-scheme: dark)').matches") as? Bool
+    }
+
+    @Test func theButtonsMatchThePageAndNotMacOS() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            useAppearance(.darkAqua, in: app)
+            try await app.expect("The header is light") { color(app) == Self.light }
+            #expect(hasLightButtons(app) == false)
+            #expect(try await isPageDark(app) == true)
+
+            useAppearance(.aqua, in: app)
+            _ = try await app.chat.call("setTheme('dark')", in: app.webView)
+            try await app.expect("The header is dark") { color(app) == Self.dark }
+            #expect(hasLightButtons(app) == true)
+            #expect(try await isPageDark(app) == false)
+        }
+    }
+
+    @Test func fullScreenHasANormalTitleBar() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            let window = try #require(app.window.window)
+            useAppearance(.darkAqua, in: app)
+            try await app.expect("The header is light") { color(app) == Self.light }
+            // Real full screen would take over the screen of whoever runs the tests.
+            let center = NotificationCenter.default
+            center.post(name: NSWindow.willEnterFullScreenNotification, object: window)
+            #expect(!window.titlebarAppearsTransparent)
+            #expect(window.titleVisibility == .hidden)
+            #expect(hasLightButtons(app) == true)
+
+            center.post(name: NSWindow.didExitFullScreenNotification, object: window)
+            #expect(window.titlebarAppearsTransparent)
+            #expect(hasLightButtons(app) == false)
+
+            app.window.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification))
+            app.window.windowDidFailToEnterFullScreen(window)
+            #expect(window.titlebarAppearsTransparent)
+        }
+    }
+
     // MARK: - The color
 
     @Test func theColorIsThatOfTheHeader() async throws {
