@@ -13,6 +13,7 @@ final class ChatWindowController: NSWindowController {
     private let openExternally: (URL) -> Void
     private let bridge: NotificationBridge
     let pageIcon: PageIconMonitor
+    private let pageColor = PageColorMonitor()
     private let selection = TextSelection()
     private var session: SessionMonitor?
     private let notifier: SystemNotifier
@@ -74,11 +75,15 @@ final class ChatWindowController: NSWindowController {
         configuration.websiteDataStore = dataStore
         bridge = NotificationBridge(
             notifier: notifier,
-            otherScripts: [PageIconMonitor.userScript, TextSelection.userScript, SentMessage.userScript]
+            otherScripts: [
+                PageIconMonitor.userScript, PageColorMonitor.userScript, TextSelection.userScript,
+                SentMessage.userScript,
+            ]
         )
         bridge.install(in: configuration.userContentController)
         pageIcon = PageIconMonitor()
         pageIcon.install(in: configuration.userContentController)
+        pageColor.install(in: configuration.userContentController)
         selection.install(in: configuration.userContentController)
         webView = ChatWebView(frame: .zero, configuration: configuration)
         #if DEBUG
@@ -91,7 +96,13 @@ final class ChatWindowController: NSWindowController {
             backing: .buffered,
             defer: false
         )
+        // macOS still uses the title, for example in the Window menu and for VoiceOver.
         window.title = AppInfo.name
+        // The background of the window shows through and gets the color of the page. The page
+        // itself stays below the title bar, so that the buttons cover nothing.
+        window.titleVisibility = .hidden
+        window.titlebarSeparatorStyle = .none
+        window.titlebarAppearsTransparent = true
         window.contentMinSize = NSSize(width: 480, height: 400)
         window.isReleasedWhenClosed = false
         hintBar.isHidden = true
@@ -106,6 +117,9 @@ final class ChatWindowController: NSWindowController {
         pageIcon.onChange = { [weak self] state in
             self?.unreadState = state
             self?.session?.iconChanged(to: state)
+        }
+        pageColor.onChange = { [weak window] color in
+            window?.backgroundColor = color ?? .windowBackgroundColor
         }
         pageIcon.onUnknownIcon = { [usage] in usage.add(.unknownIcon) }
         bridge.showsMessages = { NotificationChoice.current(in: defaults) == .allMessages }
@@ -329,6 +343,7 @@ final class ChatWindowController: NSWindowController {
             """
             <!DOCTYPE html><html lang="en"><meta charset="utf-8">
             <meta name="color-scheme" content="light dark">
+            <style>html { background: Canvas; }</style>
             <body style="font: 15px -apple-system; text-align: center; padding-top: 30vh">
             <p><strong>Google Chat could not be loaded.</strong></p>
             <p>Check your internet connection. The app keeps trying, or press ⌘R to try now.</p>

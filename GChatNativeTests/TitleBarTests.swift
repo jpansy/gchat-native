@@ -1,0 +1,171 @@
+import AppKit
+import Testing
+import WebKit
+@testable import GChatNative
+
+@MainActor
+@Suite(.serialized) struct TitleBarTests {
+    private static let light = [248, 250, 253]
+    private static let dark = [30, 31, 32]
+
+    /// Red, green and blue from 0 to 255.
+    private func color(_ app: SimulatedApp) -> [Int]? {
+        guard let color = app.window.window?.backgroundColor.usingColorSpace(.sRGB) else { return nil }
+        return [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }
+    }
+
+    private func hasSystemColor(_ app: SimulatedApp) -> Bool {
+        app.window.window?.backgroundColor == .windowBackgroundColor
+    }
+
+    private func useAppearance(_ name: NSAppearance.Name, in app: SimulatedApp) {
+        app.window.window?.appearance = NSAppearance(named: name)
+    }
+
+    // MARK: - The window
+
+    @Test func theWindowShowsOnlyItsButtons() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            let window = try #require(app.window.window)
+            #expect(window.titleVisibility == .hidden)
+            #expect(window.titlebarSeparatorStyle == .none)
+            #expect(window.titlebarAppearsTransparent)
+            #expect(window.title == "gchat-native")
+            for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                #expect(window.standardWindowButton(type)?.isHidden == false)
+            }
+        }
+    }
+
+    @Test func thePageAndTheHintAreBelowTheButtons() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            let window = try #require(app.window.window)
+            let content = try #require(window.contentView)
+            try await app.expect("The hint appears") {
+                content.subviews.contains { $0 is HintBar && !$0.isHidden }
+            }
+            let hint = try #require(content.subviews.first { $0 is HintBar })
+            let button = try #require(window.standardWindowButton(.closeButton))
+            func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
+
+            for size in [window.contentMinSize, NSSize(width: 1000, height: 700)] {
+                window.setContentSize(size)
+                hint.isHidden = false
+                content.layoutSubtreeIfNeeded()
+                #expect(frame(hint).height > 0)
+                #expect(frame(hint).maxY <= window.contentLayoutRect.maxY)
+                #expect(frame(hint).maxY <= frame(button).minY)
+                #expect(frame(app.webView).maxY <= frame(hint).minY)
+
+                hint.isHidden = true
+                content.layoutSubtreeIfNeeded()
+                #expect(frame(app.webView).maxY == window.contentLayoutRect.maxY)
+                #expect(frame(app.webView).maxY <= frame(button).minY)
+            }
+        }
+    }
+
+    // MARK: - The color
+
+    @Test func theColorIsThatOfTheHeader() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            try await app.expect("The header sets the color") { color(app) == Self.light }
+        }
+    }
+
+    @Test func theColorFollowsTheThemeWithoutAReload() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            useAppearance(.aqua, in: app)
+            try await app.expect("The header sets the color") { color(app) == Self.light }
+            let loads = app.chat.loads
+
+            var start = ContinuousClock.now
+            _ = try await app.chat.call("setTheme('dark')", in: app.webView)
+            try await app.expect("The dark theme sets the color") { color(app) == Self.dark }
+            #expect(ContinuousClock.now - start < .seconds(1))
+
+            _ = try await app.chat.call("setTheme('system')", in: app.webView)
+            try await app.expect("The system setting is light") { color(app) == Self.light }
+            start = .now
+            useAppearance(.darkAqua, in: app)
+            try await app.expect("The system setting is dark") { color(app) == Self.dark }
+            #expect(ContinuousClock.now - start < .seconds(1))
+            #expect(app.chat.loads == loads)
+        }
+    }
+
+    @Test func theSignInPageSetsTheColor() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            try await app.expect("The header sets the color") { color(app) == Self.light }
+            app.webView.loadHTMLString(SimulatedChat.signInPage, baseURL: GoogleHosts.signInURL)
+            try await app.expect("The sign-in page sets the color") { color(app) == [240, 244, 249] }
+        }
+    }
+
+    @Test func theErrorPageSetsTheColor() async throws {
+        try await withSimulatedApp { app in
+            app.chat.isOffline = true
+            app.start()
+            useAppearance(.aqua, in: app)
+            try await app.expect("The error page is white") {
+                app.window.isShowingLoadError && !hasSystemColor(app) && color(app) == [255, 255, 255]
+            }
+            useAppearance(.darkAqua, in: app)
+            try await app.expect("The error page is dark") {
+                !hasSystemColor(app) && (color(app)?.max() ?? 255) < 80
+            }
+        }
+    }
+
+    @Test func aPageWithoutABackgroundIsWhite() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            app.webView.loadHTMLString("<!DOCTYPE html><p>Plain</p>", baseURL: nil)
+            try await app.expect("The page is white") { !hasSystemColor(app) && color(app) == [255, 255, 255] }
+        }
+    }
+
+    @Test func layersOfColorAreMixed() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            app.webView.loadHTMLString(
+                """
+                <!DOCTYPE html><body style="margin: 0; background: white">
+                <div style="height: 50px; background: rgb(0 0 0 / 0.6)"></div>
+                """,
+                baseURL: nil
+            )
+            try await app.expect("The page looks gray") { color(app) == [102, 102, 102] }
+        }
+    }
+
+    @Test func theSystemColorIsUsedWithoutAKnownColor() async throws {
+        try await withSimulatedApp { app in
+            await app.chat.storeSession(in: app.store)
+            app.start()
+            #expect(hasSystemColor(app))
+            try await app.waitForChat()
+            try await app.expect("The header sets the color") { color(app) == Self.light }
+            // The page leaves its background to WebKit, which decides between light and dark.
+            app.webView.loadHTMLString(
+                "<!DOCTYPE html><meta name='color-scheme' content='light dark'><p>Plain</p>", baseURL: nil
+            )
+            try await app.expect("The system sets the color") { hasSystemColor(app) }
+            #expect(app.window.window?.titleVisibility == .hidden)
+            #expect(app.window.window?.titlebarSeparatorStyle == NSTitlebarSeparatorStyle.none)
+        }
+    }
+
+    @Test func otherValuesAreNoColor() {
+        #expect(PageColorMonitor.color(from: NSNull()) == nil)
+        #expect(PageColorMonitor.color(from: [1, 2]) == nil)
+        #expect(PageColorMonitor.color(from: [1, 2, 300]) == nil)
+        #expect(PageColorMonitor.color(from: "rgb(1, 2, 3)") == nil)
+        #expect(PageColorMonitor.color(from: [0, 0, 255]) == NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+    }
+}
