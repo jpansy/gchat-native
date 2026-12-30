@@ -7,6 +7,14 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>gchat-native</title>
         <sparkle:bundleIdentifier>io.github.jpansy.gchat-native</sparkle:bundleIdentifier>
         <item>
+            <title>0.4.0</title>
+            <pubDate>Wed, 30 Dec 2026 17:48:14 +0100</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/jpansy/gchat-native/releases/download/v0.4.0/gchat-native-0.4.0.dmg" length="1852824" type="application/octet-stream" sparkle:edSignature="gKUiVfZ47i3VCNLJLfVd+R0JVfnUwR1F84ehx/yDYACVsArD1RRzjyxGPfOL8BMWJPzKXyTQlOMAe0X4ThyyCg=="/>
+        </item>
+        <item>
             <title>0.3.0</title>
             <pubDate>Wed, 30 Dec 2026 02:33:17 +0100</pubDate>
             <sparkle:version>3</sparkle:version>
@@ -22,17 +30,9 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/jpansy/gchat-native/releases/download/v0.2.0/gchat-native-0.2.0.dmg" length="1778864" type="application/octet-stream" sparkle:edSignature="bBmWmBMAp+uCccm9+wCgKvaid3hpb4/UsE6texp1D0h1WbuAEw6gSte0ayx5o1gVfiHuVdrEj2McOXBV4FzXAw=="/>
         </item>
-        <item>
-            <title>0.1.0</title>
-            <pubDate>Tue, 29 Dec 2026 20:46:01 +0100</pubDate>
-            <sparkle:version>1</sparkle:version>
-            <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/jpansy/gchat-native/releases/download/v0.1.0/gchat-native-0.1.0.dmg" length="1754413" type="application/octet-stream" sparkle:edSignature="3EIVQU6+v0ASIu9mFsV6w4qnBDmPDDUpi8n9sU9TXwMV9gTFQQlrG3v4uIw88QnwPTCn59ApbR/630+2kE6UAA=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 1sGjjT1k11jWG/kQS5x6IKzskQvDR32FAHiu35sPVF0zm33P3Xk4pKlTEvHxZawICh+ajeeftUChELrutCUECw==
+edSignature: GS6DhpXpuWYDAe7iyq34S7H1sW2C18CSqrV9BjH5iF1/mhvF92yvXJ9QNh3HnzvsmVIYR8Ku7wALyBdhYYiZBQ==
 length: 2348
 -->
