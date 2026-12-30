@@ -158,8 +158,11 @@ final class CheckVersion {
         } else if isAllowed {
             record(.signOut, .notRun, "there was no notification to remove")
         } else {
-            let reason = "notifications are not allowed for gchat-native Check; "
-                + "allow them in System Settings > Notifications"
+            // macOS refuses apps in temporary folders without asking.
+            let reason = await permission() == .denied
+                ? "notifications are turned off for gchat-native Check in System Settings"
+                : "nobody has allowed notifications for gchat-native Check yet, or macOS did not ask "
+                    + "because the app is in a temporary folder"
             for check in [Check.message, .testNotification, .signOut] { record(check, .notRun, reason) }
         }
 
@@ -206,7 +209,8 @@ final class CheckVersion {
         let isOpen = await wait(seconds: 40) {
             guard !self.window.isShowingLoadError else { return true }
             guard GoogleHosts.isSignIn(self.webView.url) else { return false }
-            let field = "document.querySelector('input[type=email]') !== null"
+            // The field for the address, as seen in December 2026.
+            let field = "document.querySelector('input[autocomplete~=username]')?.offsetWidth > 0"
             return (try? await self.webView.evaluateJavaScript(field)) as? Bool == true
         }
         if window.isShowingLoadError {
@@ -214,7 +218,8 @@ final class CheckVersion {
         } else {
             record(
                 .signInPage, isOpen && window.window?.isVisible == true,
-                otherwise: "the page is at \(webView.url?.host() ?? "no address")"
+                otherwise: "the page is at \(webView.url?.host() ?? "no address"), "
+                    + "window visible: \(window.window?.isVisible == true)"
             )
         }
         await Self.deleteWebsiteData()
