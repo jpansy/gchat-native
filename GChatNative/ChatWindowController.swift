@@ -163,6 +163,15 @@ final class ChatWindowController: NSWindowController {
         }
     }
 
+    /// Waits a little, because macOS can open the window after the start. A user who opens
+    /// it that quickly counts as well.
+    func countLoginStart() {
+        Task { [weak self, edges] in
+            guard (try? await edges.sleep(.seconds(5))) != nil, let self else { return }
+            usage.add(window?.isVisible == true ? .loginStartWithWindow : .loginStartHidden)
+        }
+    }
+
     func loadChat() {
         signInRedirect.reset()
         var request = URLRequest(url: chatURL)
@@ -240,10 +249,7 @@ final class ChatWindowController: NSWindowController {
                 guard let webView = self?.webView else { return false }
                 return await PageAlert.isShown(in: webView)
             },
-            isUserLooking: { [weak self] in
-                guard let self, let window else { return false }
-                return edges.isUserLooking(window)
-            },
+            isUserLooking: { [weak self] in self?.isUserLooking ?? false },
             reload: { [weak self] in self?.reload() },
             showSignedOut: { [weak self] in
                 self?.isSignedOut = true
@@ -264,6 +270,9 @@ final class ChatWindowController: NSWindowController {
     private func updateDockDot() {
         onDockDotChange(unreadState == .unread || isSignedOut)
     }
+
+    /// Whether the window is visible and focused.
+    var isUserLooking: Bool { window.map(edges.isUserLooking) ?? false }
 
     var canSendToThings: Bool { selection.exists }
 

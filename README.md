@@ -154,7 +154,8 @@ defaults write io.github.jpansy.gchat-native KeepsUsageCounts -bool true
 
 The counts contain only numbers, dates and the version of the app. They stay on your Mac,
 and the app deletes them after 60 days. This command prints them from a day on. What did
-not occur appears as "not seen".
+not occur appears as "not seen". If starts at login are "not seen" although the app opens
+at login, it did not recognize them as such.
 
 ```bash
 scripts/usage-report.sh 2026-12-31

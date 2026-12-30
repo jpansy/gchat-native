@@ -103,7 +103,9 @@ import Testing
         try await withSimulatedApp { app in
             app.defaults.set(true, forKey: UsageCounts.switchKey)
             try await app.startSignedIn(atLogin: true)
-            #expect(totals(app.defaults) == [.loginStartHidden: 1])
+            #expect(totals(app.defaults) == [:])
+            try await app.pass(seconds: 5)
+            try await app.expect("The start counts") { totals(app.defaults) == [.loginStartHidden: 1] }
 
             app.now += 40 * 60
             try await app.chat.receive(.init(id: "M1", sender: "Secret Name", text: "Secret text"), in: app.webView)
@@ -127,6 +129,8 @@ import Testing
             _ = try await app.chat.call("setIcon('brand_new')", in: app.webView)
             try await app.expect("The icon counts") { totals(app.defaults)[.unknownIcon] == 1 }
 
+            try await app.pass(seconds: 305)
+            #expect(totals(app.defaults)[.checkSignedIn] == 1)
             app.chat.checkResult = .unclear
             try await app.pass(seconds: 305)
             app.chat.checkResult = nil
@@ -143,6 +147,26 @@ import Testing
             let names = kept.values.flatMap(\.values).flatMap(\.keys)
             #expect(names.allSatisfy { UsageCounts.Event(rawValue: $0) != nil })
             #expect(kept.values.flatMap(\.keys).allSatisfy { $0.wholeMatch(of: /[\d.]+/) != nil })
+        }
+    }
+
+    @Test func aWindowThatOpensByItselfAfterALoginCounts() async throws {
+        try await withSimulatedApp { app in
+            app.defaults.set(true, forKey: UsageCounts.switchKey)
+            try await app.startSignedIn(atLogin: true)
+            // As macOS does it when it restores windows: the app itself does not open it.
+            app.window.window?.orderFront(nil)
+            try await app.pass(seconds: 5)
+            try await app.expect("The start counts") { totals(app.defaults) == [.loginStartWithWindow: 1] }
+        }
+    }
+
+    @Test func aStartByTheUserIsNoStartAtLogin() async throws {
+        try await withSimulatedApp { app in
+            app.defaults.set(true, forKey: UsageCounts.switchKey)
+            try await app.startSignedIn()
+            try await app.pass(seconds: 10)
+            #expect(totals(app.defaults) == [:])
         }
     }
 

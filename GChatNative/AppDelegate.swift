@@ -76,10 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             in Applications folder: \(Self.isInApplicationsFolder, privacy: .public)
             """)
         chatWindow.usage.start()
-        if isLoginStart {
-            let isVisible = chatWindow.window?.isVisible == true
-            chatWindow.usage.add(isVisible ? .loginStartWithWindow : .loginStartHidden)
-        }
+        if isLoginStart { chatWindow.countLoginStart() }
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(macWokeUp), name: NSWorkspace.didWakeNotification, object: nil
         )
@@ -190,7 +187,7 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.state = LoginItem.isEnabled ? .on : .off
             return true
         case #selector(sendToThings):
-            return chatWindow?.window?.isKeyWindow == true && chatWindow?.canSendToThings == true
+            return chatWindow?.isUserLooking == true && chatWindow?.canSendToThings == true
         default:
             return true
         }
