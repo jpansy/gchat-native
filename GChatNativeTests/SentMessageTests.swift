@@ -238,7 +238,8 @@ private func run(
             await until(() => chat.count > 41); await wait(3000);
             return [way.back, way.down, chat.hidden('messages')];
             """, onScreen: true)
-        #expect([result[0], result[2]] == [0, 0])
+        #expect(result[0] == 0)
+        #expect(result[2] == 0)
         // Two moves shortly after each other can count as one.
         #expect((1...2).contains(result[1]))
     }
