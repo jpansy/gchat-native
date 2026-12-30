@@ -15,6 +15,13 @@ import Testing
         #expect(NotificationChoice.current(in: defaults) == .allMessages)
     }
 
+    private func expectCheckmark(
+        _ title: String, afterChoosing chosen: String? = nil, in app: SimulatedApp
+    ) throws {
+        let checked = try choose(chosen, in: app)
+        #expect(checked == [title])
+    }
+
     /// Chooses an item as the user does, and returns the titles with a checkmark.
     @discardableResult
     private func choose(_ title: String?, in app: SimulatedApp) throws -> [String] {
@@ -36,14 +43,14 @@ import Testing
     @Test func theCheckmarkMovesAndSurvivesARestart() async throws {
         try await withSimulatedApp { app in
             app.start()
-            #expect(try choose(nil, in: app) == ["All Messages"])
-            #expect(try choose("Important Notices Only", in: app) == ["Important Notices Only"])
-            #expect(try choose("Important Notices Only", in: app) == ["Important Notices Only"])
+            try expectCheckmark("All Messages", in: app)
+            try expectCheckmark("Important Notices Only", afterChoosing: "Important Notices Only", in: app)
+            try expectCheckmark("Important Notices Only", afterChoosing: "Important Notices Only", in: app)
             for atLogin in [false, true] {
                 app.start(atLogin: atLogin)
-                #expect(try choose(nil, in: app) == ["Important Notices Only"])
+                try expectCheckmark("Important Notices Only", in: app)
             }
-            #expect(try choose("All Messages", in: app) == ["All Messages"])
+            try expectCheckmark("All Messages", afterChoosing: "All Messages", in: app)
         }
     }
 
