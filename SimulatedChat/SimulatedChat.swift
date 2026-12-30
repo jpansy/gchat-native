@@ -108,8 +108,9 @@ final class SimulatedChat {
 
     /// The names of the icons, the attributes of the messages, the way notifications are
     /// shown and clicked and the structure of the alert were observed in December 2026.
-    /// The real page can leave a sent message hidden in WebKit. Why is not known, so
-    /// `conversation` can do it in both possible ways: not scroll, or grow afterwards.
+    /// The real page scrolls to a sent message and replaces its element about 400 ms later,
+    /// which moves the list back in WebKit. `conversation` can also not scroll at all, or
+    /// let the message grow afterwards.
     static let chatPage = """
         <!DOCTYPE html>
         <head><title>Chat</title>
@@ -122,16 +123,18 @@ final class SimulatedChat {
             [data-theme=system] header { background: rgb(30, 31, 32); }
           }
           section { float: left; width: 200px; }
-          .list { height: 300px; overflow-y: auto; }
-          .list > div { height: 40px; overflow: hidden; }
+          .list { height: 300px; overflow-y: auto; display: flex; flex-direction: column; }
+          .content { display: flex; flex-direction: column; flex-grow: 1; justify-content: flex-end; }
+          .area { position: relative; }
+          .area > div { height: 40px; overflow: hidden; }
           .list p { margin: 0; }
         </style>
         </head>
         <header></header>
         <div data-group-id="space/AAAA"><bdi>Team</bdi></div>
-        <section data-group-id="space/AAAA"><div data-topic-id="TTTT" class="list" id="messages"></div>
+        <section data-group-id="space/AAAA"><div data-topic-id="TTTT" class="list" id="messages"><div class="content"><div class="area"></div></div></div>
           <div id="messagesBox" contenteditable="true"></div><button id="messagesSend">Send</button></section>
-        <section data-group-id="space/AAAA"><div data-topic-id="UUUU" class="list" id="thread"></div>
+        <section data-group-id="space/AAAA"><div data-topic-id="UUUU" class="list" id="thread"><div class="content"><div class="area"></div></div></div>
           <div id="threadBox" contenteditable="true"></div><button id="threadSend">Send</button></section>
         <script>
         const simulated = {
@@ -152,7 +155,7 @@ final class SimulatedChat {
             const paragraph = document.createElement("p");
             paragraph.textContent = text;
             message.append(name, paragraph);
-            document.getElementById("messages").append(message);
+            conversation.area("messages").append(message);
             this.setIcon("dot");
             if (Notification.permission !== "granted") return;
             await ServiceWorkerRegistration.prototype.showNotification.call(
@@ -177,7 +180,10 @@ final class SimulatedChat {
           afterAdd: null,
           /** How often the page found its list moved by someone else. */
           moved: 0,
+          /** When the page replaces the element of a new message, and for how long it is missing. */
+          replacesAfter: 0, missingFor: 0,
           list: (name) => document.getElementById(name),
+          area: (name) => document.querySelector(`#${name} .area`),
           box: (name) => document.getElementById(name + "Box"),
           /** Twenty messages in each list, scrolled to the end. */
           fill() {
@@ -191,10 +197,33 @@ final class SimulatedChat {
             message.dataset.messageMultiplatItemId = `S${++this.count}`;
             const list = this.list(name);
             if (this.height) message.style.height = this.height + "px";
-            isFirst ? list.prepend(message) : list.append(message);
+            const area = this.area(name);
+            isFirst ? area.prepend(message) : area.append(message);
             if (this.scrollsItself) list.scrollTop = list.scrollHeight - list.clientHeight - this.endsBefore;
             if (!isFirst) this.afterAdd?.(name);
+            if (this.replacesAfter) setTimeout(() => this.replace(message), this.replacesAfter);
             if (this.growsTo) setTimeout(() => { message.style.height = this.growsTo + "px"; }, 800);
+          },
+          /** The real page does this about 400 ms after the message appears. */
+          replace(message) {
+            const next = message.nextSibling, area = message.parentElement;
+            message.remove();
+            // Asking for the size makes WebKit lay out the page without the message.
+            area.parentElement.parentElement.scrollHeight;
+            const insert = () => area.insertBefore(message.cloneNode(true), next);
+            this.missingFor ? setTimeout(insert, this.missingFor) : insert();
+          },
+          /** Follows the list from now on: how far it moved back, and how often it moved down. */
+          track(name) {
+            const list = this.list(name), result = { back: 0, down: 0 };
+            let top = list.scrollTop;
+            setInterval(() => {
+              const way = list.scrollTop - top;
+              top = list.scrollTop;
+              if (way < -1) result.back = Math.max(result.back, Math.round(-way));
+              if (way > 1) result.down++;
+            }, 10);
+            return result;
           },
           /** Puts the list where the page wants it, and notices if it was somewhere else. */
           place(list, top, expected) {
@@ -228,7 +257,8 @@ final class SimulatedChat {
             const list = this.list(name), top = list.scrollTop;
             const timer = setInterval(() => {
               if (Math.abs(list.scrollTop - top) > 1) this.moved++;
-              list.replaceChildren(...[...list.children].map((message) => message.cloneNode(true)));
+              const area = this.area(name);
+              area.replaceChildren(...[...area.children].map((message) => message.cloneNode(true)));
               list.scrollTop = top;
               if (--times === 0) clearInterval(timer);
             }, 300);

@@ -63,7 +63,7 @@ private func run(
     @Test func followsAMessageThatGrows() async throws {
         let result = try await run("""
             chat.growsTo = 200; chat.scrollsItself = true; chat.send('messages');
-            await until(() => chat.list('messages').lastElementChild.offsetHeight === 200);
+            await until(() => chat.area('messages').lastElementChild.offsetHeight === 200);
             await until(() => isShown('messages')); return [chat.hidden('messages')];
             """)
         #expect(result == [0])
@@ -72,7 +72,7 @@ private func run(
     @Test func showsTheEndOfATallMessage() async throws {
         let result = try await run("""
             chat.growsTo = 600; chat.send('messages');
-            await until(() => chat.list('messages').lastElementChild.offsetHeight === 600);
+            await until(() => chat.area('messages').lastElementChild.offsetHeight === 600);
             await until(() => isShown('messages')); return [chat.hidden('messages')];
             """)
         #expect(result == [0])
@@ -91,7 +91,7 @@ private func run(
         let result = try await run("""
             chat.list('messages').style.paddingBottom = '40px';
             chat.scrollsItself = true; chat.endsBefore = 20; chat.send('messages');
-            await wait(2500); return [chat.count, chat.hidden('messages')];
+            await wait(3500); return [chat.count, chat.hidden('messages')];
             """)
         #expect(result == [41, 20])
     }
@@ -116,13 +116,13 @@ private func run(
         // Saving an edited message removes the input box inside it.
         """
         { const box = document.createElement('div'); box.contentEditable = 'true'; box.textContent = 'x';
-          chat.list('messages').lastElementChild.append(box);
+          chat.area('messages').lastElementChild.append(box);
           box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
           box.remove(); chat.add('messages'); }
         """,
     ])
     func leavesOtherMessagesAlone(steps: String) async throws {
-        let result = try await run("\(steps) await wait(2500); return [chat.count, chat.hidden('messages')];")
+        let result = try await run("\(steps) await wait(3500); return [chat.count, chat.hidden('messages')];")
         #expect(result == [41, 40])
     }
 
@@ -136,7 +136,7 @@ private func run(
     func stopsWhenTheUserScrolls(input: String) async throws {
         let result = try await run("""
             chat.send('messages'); await until(() => isShown('messages')); const before = chat.hidden('messages');
-            \(input) chat.list('messages').scrollTop = 50; await wait(2500);
+            \(input) chat.list('messages').scrollTop = 50; await wait(3500);
             return [before, chat.list('messages').scrollTop];
             """)
         #expect(result == [0, 50])
@@ -145,7 +145,7 @@ private func run(
     @Test func ignoresOlderMessagesLoadedAbove() async throws {
         let result = try await run("""
             chat.type('messages', 'Draft'); document.body.click(); chat.type('messages', '');
-            chat.list('messages').scrollTop = 0; chat.add('messages', true); await wait(2500);
+            chat.list('messages').scrollTop = 0; chat.add('messages', true); await wait(3500);
             return [chat.list('messages').scrollTop < 100 ? 1 : 0];
             """)
         #expect(result == [1])
@@ -154,7 +154,7 @@ private func run(
     @Test func doesNothingWithoutTheKnownAttribute() async throws {
         let result = try await run("""
             let errors = 0; addEventListener('error', () => errors++);
-            chat.send('messages'); await wait(2500); return [chat.count, chat.hidden('messages'), errors];
+            chat.send('messages'); await wait(3500); return [chat.count, chat.hidden('messages'), errors];
             """, page: SimulatedChat.chatPage.replacingOccurrences(of: "messageMultiplatItemId", with: "renamed"))
         #expect(result == [41, 40, 0])
     }
@@ -175,28 +175,121 @@ private func run(
     }
 }
 
-/// The page scrolls as well. These tests need a window on the screen: with slow timers there
-/// would be no back and forth to find. One at a time, so that they do not cover each other.
+/// The list must not jump. These tests need a window on the screen, because they depend on
+/// what happens at which time. One at a time, so that they do not cover each other.
 @MainActor
-@Suite(.serialized) struct SentMessageConflictTests {
-    @Test(arguments: [5, 20, 100])
-    func givesWayToAPageThatMovesTheListBack(before: Int) async throws {
+@Suite(.serialized) struct SentMessageJumpTests {
+    /// What the real page did, in December 2026.
+    private static let realPage = "chat.scrollsItself = true; chat.replacesAfter = 400;"
+
+    /// Without this, the other tests would prove nothing.
+    @Test(arguments: [36, 56, 76])
+    func theListSlidesBackWithoutTheApp(height: Int) async throws {
+        // Nobody has sent this message, so the app does nothing.
+        let result = try await run("""
+            \(Self.realPage) chat.height = \(height); const way = chat.track('messages');
+            chat.add('messages'); await wait(1500); return [way.back, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [height, height])
+    }
+
+    @Test(arguments: [36, 56, 76], [0, 100])
+    func theListStaysWhenThePageReplacesTheMessage(height: Int, missingFor: Int) async throws {
+        let result = try await run("""
+            \(Self.realPage) chat.height = \(height); chat.missingFor = \(missingFor);
+            const way = chat.track('messages'); chat.send('messages');
+            await until(() => chat.count > 40); await wait(3000);
+            return [way.back, way.down, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [0, 1, 0])
+    }
+
+    @Test func theListStaysIfThePageTakesLongToReplaceTheMessage() async throws {
+        let result = try await run("""
+            chat.scrollsItself = true; chat.replacesAfter = 6000; const way = chat.track('messages');
+            chat.send('messages'); await until(() => chat.count > 40); await wait(7000);
+            return [way.back, way.down, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [0, 1, 0])
+    }
+
+    @Test(arguments: [100, 600, 1500])
+    func theListStaysForTwoMessages(delay: Int) async throws {
+        let result = try await run("""
+            \(Self.realPage) const way = chat.track('messages');
+            chat.send('messages'); await wait(\(delay)); chat.send('messages');
+            await until(() => chat.count > 41); await wait(3000);
+            return [way.back, way.down, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [0, 2, 0])
+    }
+
+    @Test func scrollsOnceIfThePageDoesNot() async throws {
+        let result = try await run("""
+            const way = chat.track('messages'); chat.replacesAfter = 400;
+            chat.send('messages'); await until(() => chat.count > 40); await wait(4500);
+            return [way.back, way.down, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [0, 1, 0])
+    }
+
+    @Test func theUserCanScrollWhileTheHeightIsHeld() async throws {
+        let result = try await run("""
+            \(Self.realPage) chat.send('messages'); await until(() => chat.count > 40);
+            chat.list('messages').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 0 }));
+            chat.list('messages').scrollTop = 50; await wait(4000);
+            return [chat.list('messages').scrollTop];
+            """, onScreen: true)
+        #expect(result == [50])
+    }
+
+    /// A click on a quoted message, for example.
+    @Test func staysWhereThePageLeadsTheUser() async throws {
+        let result = try await run("""
+            \(Self.realPage) chat.send('messages'); await until(() => chat.count > 40); await wait(1000);
+            chat.list('messages').scrollTop = 50; await wait(3000);
+            return [chat.list('messages').scrollTop];
+            """, onScreen: true)
+        #expect(result == [50])
+    }
+
+    /// The height is held from sending until shortly after the page has replaced the message,
+    /// for at most ten seconds, or until the window changes its size.
+    @Test(arguments: [
+        ("chat.replacesAfter = 400;", "", 2000),
+        ("", "dispatchEvent(new Event('resize'));", 200),
+        ("", "", 10000),
+    ])
+    func leavesThePageAsItWas(page: String, step: String, wait: Int) async throws {
+        let result = try await run("""
+            const isHeld = () => chat.area('messages').hasAttribute('style') ? 1 : 0;
+            const before = isHeld(); chat.scrollsItself = true; \(page) chat.send('messages');
+            const start = Date.now(); const during = isHeld(); await until(() => chat.count > 40); \(step)
+            await wait(\(wait) - (Date.now() - start)); return [before, during, isHeld()];
+            """, onScreen: true)
+        #expect(result == [0, 1, 0])
+    }
+
+    // MARK: - The page moves the list in other ways
+
+    @Test(arguments: [20, 100])
+    func doesNotWorkAgainstThePage(before: Int) async throws {
         let result = try await run("""
             chat.afterAdd = (name) => chat.pull(name, \(before), 10000);
-            chat.send('messages'); await until(() => chat.moved > 0); await wait(3000);
+            chat.send('messages'); await until(() => chat.count > 40); await wait(5500);
             return [chat.moved, chat.hidden('messages')];
             """, onScreen: true)
-        #expect((1...2).contains(result[0]))
+        #expect(result[0] <= 1)
         #expect(result[1] == before)
     }
 
-    @Test func showsTheMessageOnceThePageStopsMovingTheListBack() async throws {
+    @Test func showsTheMessageOnceThePageStopsMovingTheList() async throws {
         let result = try await run("""
             chat.afterAdd = (name) => chat.pull(name, 20, 1000);
-            chat.send('messages'); await until(() => chat.count > 40); await wait(3000);
+            chat.send('messages'); await until(() => chat.count > 40); await wait(3500);
             return [chat.moved, chat.hidden('messages')];
             """, onScreen: true)
-        #expect(result == [1, 0])
+        #expect(result == [0, 0])
     }
 
     @Test func waitsUntilThePageHasFinishedScrolling() async throws {
@@ -208,24 +301,13 @@ private func run(
         #expect(result == [0, 0])
     }
 
-    @Test func givesWayToAListThatIsBuiltAgain() async throws {
+    @Test func waitsForAListThatIsBuiltAgain() async throws {
         let result = try await run("""
             chat.afterAdd = (name) => chat.rebuild(name, 3);
-            chat.send('messages'); await until(() => chat.count > 40); await wait(3000);
+            chat.send('messages'); await until(() => chat.count > 40); await wait(3500);
             return [chat.moved, chat.hidden('messages')];
             """, onScreen: true)
-        #expect(result == [1, 0])
-    }
-
-    /// Any other distance would move the list in WebKit, and the page would count that.
-    @Test func doesNotTryAgainIfTheUserScrolls() async throws {
-        let result = try await run("""
-            chat.afterAdd = (name) => chat.pull(name, 20, 1000);
-            chat.send('messages'); await until(() => chat.moved > 0);
-            chat.list('messages').dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 0 }));
-            await wait(3000); return [chat.moved, chat.hidden('messages')];
-            """, onScreen: true)
-        #expect(result == [1, 20])
+        #expect(result == [0, 0])
     }
 
     /// Every click with a draft starts to wait for a message.
@@ -233,19 +315,10 @@ private func run(
         let result = try await run("""
             chat.afterAdd = (name) => chat.pull(name, 20, 10000); chat.type('messages', 'Hello');
             for (let i = 0; i < 5; i++) document.body.click();
-            chat.press('messages'); await until(() => chat.moved > 0); await wait(3000);
+            chat.press('messages'); await until(() => chat.count > 40); await wait(5500);
             return [chat.moved];
             """, onScreen: true)
-        #expect((1...2).contains(result[0]))
-    }
-
-    @Test func showsTwoMessagesSentQuickly() async throws {
-        let result = try await run("""
-            chat.send('messages'); await wait(100); chat.send('messages');
-            await until(() => chat.count > 41 && isShown('messages'));
-            return [chat.count, chat.hidden('messages')];
-            """, onScreen: true)
-        #expect(result == [42, 0])
+        #expect(result[0] <= 1)
     }
 
     /// The second message gets its own time, also if the first one is still being followed.
@@ -254,21 +327,10 @@ private func run(
         let result = try await run("""
             chat.send('messages'); await wait(\(delay)); await until(() => chat.count > 40);
             chat.growsTo = 200; chat.send('messages');
-            await until(() => chat.count > 41); await wait(1500);
-            return [chat.list('messages').lastElementChild.offsetHeight, chat.hidden('messages')];
+            await until(() => chat.count > 41); await wait(3500);
+            return [chat.area('messages').lastElementChild.offsetHeight, chat.hidden('messages')];
             """, onScreen: true)
         #expect(result == [200, 0])
-    }
-
-    @Test(arguments: [100, 1500])
-    func showsASecondMessageOnceThePageStopsMovingTheListBack(delay: Int) async throws {
-        let result = try await run("""
-            chat.afterAdd = (name) => { if (chat.count === 42) chat.pull(name, 20, 1000); };
-            chat.send('messages'); await wait(\(delay)); chat.send('messages');
-            await until(() => chat.count > 41); await wait(3000);
-            return [chat.moved, chat.hidden('messages')];
-            """, onScreen: true)
-        #expect(result == [1, 0])
     }
 
     @Test func leavesTheListAloneAfterwards() async throws {
