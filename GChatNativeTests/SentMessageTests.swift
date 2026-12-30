@@ -204,6 +204,18 @@ private func run(
         #expect(result == [0, 1, 0])
     }
 
+    /// There is hardly ever a frame in between.
+    @Test(arguments: [36, 56, 76])
+    func theListStaysIfThePageReplacesTheMessageAtOnce(height: Int) async throws {
+        let result = try await run("""
+            chat.scrollsItself = true; chat.replacesAfter = 1; chat.height = \(height);
+            const way = chat.track('messages'); chat.send('messages');
+            await until(() => chat.count > 40); await wait(3000);
+            return [way.back, way.down, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [0, 1, 0])
+    }
+
     @Test func theListStaysIfThePageTakesLongToReplaceTheMessage() async throws {
         let result = try await run("""
             chat.scrollsItself = true; chat.replacesAfter = 6000; const way = chat.track('messages');

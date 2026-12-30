@@ -96,12 +96,17 @@ function (allowedHosts) {
         own = area.style.minHeight;
       };
       const observer = new ResizeObserver(keep);
+      // On a busy Mac there can be no frame between a new message and its replacement, and
+      // only this one notices the new height.
+      const changes = new MutationObserver(keep);
       keep();
       observer.observe(area);
+      changes.observe(area, { childList: true, subtree: true });
       entry = {
         runs: 0,
         end: () => {
           observer.disconnect();
+          changes.disconnect();
           held.delete(area);
           if (area.style.minHeight !== own) return;
           area.style.minHeight = original;
