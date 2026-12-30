@@ -248,6 +248,29 @@ private func run(
         #expect(result == [42, 0])
     }
 
+    /// The second message gets its own time, also if the first one is still being followed.
+    @Test(arguments: [100, 1500])
+    func followsASecondMessageThatGrows(delay: Int) async throws {
+        let result = try await run("""
+            chat.send('messages'); await wait(\(delay)); await until(() => chat.count > 40);
+            chat.growsTo = 200; chat.send('messages');
+            await until(() => chat.count > 41); await wait(1500);
+            return [chat.list('messages').lastElementChild.offsetHeight, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [200, 0])
+    }
+
+    @Test(arguments: [100, 1500])
+    func showsASecondMessageOnceThePageStopsMovingTheListBack(delay: Int) async throws {
+        let result = try await run("""
+            chat.afterAdd = (name) => { if (chat.count === 42) chat.pull(name, 20, 1000); };
+            chat.send('messages'); await wait(\(delay)); chat.send('messages');
+            await until(() => chat.count > 41); await wait(3000);
+            return [chat.moved, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [1, 0])
+    }
+
     @Test func leavesTheListAloneAfterwards() async throws {
         let result = try await run("""
             chat.send('messages'); await until(() => isShown('messages')); await wait(3500);

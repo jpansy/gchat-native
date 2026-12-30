@@ -2,9 +2,9 @@ function (allowedHosts) {
   "use strict";
 
   // Google Chat in WebKit can leave a message that the user has just sent hidden
-  // behind the input box, in Safari too. This scrolls to it, but gives way when the page
-  // scrolls by itself. Google can rename the
-  // attribute at any time; then nothing happens.
+  // behind the input box, in Safari too. This scrolls to it, but gives way when the
+  // page scrolls by itself. Google can rename the attribute at any time; then nothing
+  // happens.
   // A frame without its own address has the origin of the page around it.
   if (!allowedHosts.some((host) => self.origin === `https://${host}`)) return;
 
@@ -66,18 +66,17 @@ function (allowedHosts) {
     list.scrollBy({ top: isLast ? rest : hiddenPart(list, message), behavior: "instant" });
   };
 
-  /**
-   * The message each list was last scrolled to, as { id, stop, isDone }. Clicks can start
-   * several runs for one message, and only one of them may scroll.
-   */
+  /** The run that scrolls each list, as { id, stop, isDone }. The id is that of its message. */
   const shown = new WeakMap();
+  /** The last run for each input box, as { stop, isWaiting }. */
+  const waiting = new WeakMap();
+
+  const contains = (list, id) => list.querySelector(`[${idAttribute}="${CSS.escape(id)}"]`) !== null;
 
   /** Whether another run takes care of this message, also while the page replaces it. */
   const isTaken = (list, id) => {
     const other = shown.get(list);
-    if (!other) return false;
-    return other.id === id
-      || (!other.isDone && !list.querySelector(`[${idAttribute}="${CSS.escape(other.id)}"]`));
+    return !!other && (other.id === id || (!other.isDone && !contains(list, other.id)));
   };
 
   /** Called before the page learns about the key or the click. */
@@ -96,6 +95,7 @@ function (allowedHosts) {
 
     const stop = () => {
       clearInterval(timer);
+      wait.isWaiting = false;
       if (run) run.isDone = true;
       for (const type of ["wheel", "touchmove", "keydown", "mousedown"]) {
         removeEventListener(type, onInput, true);
@@ -104,6 +104,12 @@ function (allowedHosts) {
     const onInput = (event) => {
       if (isScrolling(event, list)) stop();
     };
+
+    // Several clicks with the same draft send only one message.
+    const previous = waiting.get(box);
+    if (previous?.isWaiting) previous.stop();
+    const wait = { stop, isWaiting: true };
+    waiting.set(box, wait);
 
     const isCalm = (now) => {
       const state = [list.scrollTop, list.scrollHeight, list.clientHeight].join();
@@ -121,6 +127,7 @@ function (allowedHosts) {
       if (appeared === null && now - start > maxWait) return stop();
       // The page may also replace the input box after sending.
       if (appeared === null && box.isConnected && !isEmpty(box)) return;
+      wait.isWaiting = false;
       const message = newMessage(list, known);
       if (appeared === null) {
         if (!message || isTaken(list, idOf(message))) return;
@@ -132,7 +139,8 @@ function (allowedHosts) {
       const age = now - appeared;
       const isListCalm = isCalm(now);
       if (message) {
-        run.id = idOf(message);
+        // A second message has its own run, which takes over when it appears.
+        if (!contains(list, run.id)) run.id = idOf(message);
         const isHidden = hiddenPart(list, message) > 1;
         if (isHidden && isMovedBack()) wasMovedBack = true;
         // Scrolling against the page would make the list jump back and forth.
