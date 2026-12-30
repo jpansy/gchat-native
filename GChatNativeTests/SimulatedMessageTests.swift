@@ -70,13 +70,17 @@ import Testing
             let other = NSWindow(contentRect: app.window.window!.frame, styleMask: [.titled], backing: .buffered, defer: false)
             other.isReleasedWhenClosed = false
             defer { other.close() }
+            // Tests that run at the same time can have windows above both of these.
+            @MainActor func front() -> NSWindow? {
+                NSApp.orderedWindows.first { $0 === other || $0 === app.window.window }
+            }
             other.makeKeyAndOrderFront(nil)
-            try await app.expect("Another window is in front") { NSApp.orderedWindows.first === other }
+            try await app.expect("Another window is in front") { front() === other }
             try await app.chat.receive(.init(), in: app.webView)
             try await app.expect("A notification appears") { app.messages.count == 1 }
 
             app.notifier.clicked(app.notifications.all[0].identifier)
-            try await app.expect("The chat is in front") { NSApp.orderedWindows.first === app.window.window }
+            try await app.expect("The chat is in front") { front() === app.window.window }
         }
     }
 }
