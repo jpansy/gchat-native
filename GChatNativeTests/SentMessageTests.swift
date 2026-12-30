@@ -305,6 +305,51 @@ private func run(
         #expect(result == [0, 0])
     }
 
+    /// The page uses the list for something shorter that still has some of the messages,
+    /// and puts a new input box in the place of the old one.
+    @Test(arguments: [
+        "chat.area('messages').lastElementChild.click();",
+        "chat.list('messages').click();",
+        "document.body.click();",
+        "chat.press('messages');",
+    ])
+    func doesNotHoldTheHeightOfAListThatGetsShorter(step: String) async throws {
+        let result = try await run("""
+            const area = chat.area('messages'), box = chat.box('messages');
+            const open = () => {
+              box.replaceWith(box.cloneNode(false));
+              area.replaceChildren(...[...area.children].slice(-3)); chat.add('messages');
+            };
+            for (const type of ['click', 'keydown']) addEventListener(type, open);
+            chat.type('messages', 'Draft'); \(step) await wait(1000);
+            return [area.children.length, area.offsetHeight, area.style.minHeight === '' ? 1 : 0];
+            """, onScreen: true)
+        #expect(result[0] < 6)
+        #expect(Array(result.dropFirst()) == [result[0] * 40, 1])
+    }
+
+    /// A click in the list opens something, for example a thread. The draft stays.
+    @Test(arguments: ["chat.area('messages').lastElementChild.click();", "chat.list('messages').click();"])
+    func aClickInTheListSendsNothing(step: String) async throws {
+        let result = try await run("""
+            chat.type('messages', 'Draft'); chat.type('thread', 'Draft'); \(step)
+            const isHeld = ['messages', 'thread'].some((name) => chat.area(name).style.minHeight !== '');
+            for (const name of ['messages', 'thread']) { chat.type(name, ''); chat.add(name); }
+            await wait(3500); return [isHeld ? 1 : 0, chat.hidden('messages'), chat.hidden('thread')];
+            """, onScreen: true)
+        #expect(result == [0, 40, 40])
+    }
+
+    /// The input box can hold a character without a width although it looks empty.
+    @Test func anInputBoxWithoutVisibleTextIsEmpty() async throws {
+        let result = try await run("""
+            chat.type('messages', '\\u200B'); document.body.click();
+            const isHeld = chat.area('messages').style.minHeight !== '';
+            chat.add('messages'); await wait(3500); return [isHeld ? 1 : 0, chat.hidden('messages')];
+            """, onScreen: true)
+        #expect(result == [0, 40])
+    }
+
     @Test func keepsAStyleThatThePageSetsMeanwhile() async throws {
         let result = try await run("""
             \(Self.realPage) const style = chat.area('messages').style; chat.send('messages');

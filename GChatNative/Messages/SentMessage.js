@@ -27,7 +27,8 @@ function (allowedHosts) {
   /** The page has stopped scrolling when the list did not move or grow for this long. */
   const calm = 300;
 
-  const isEmpty = (box) => (box.value ?? box.textContent).trim() === "";
+  // An input box without text can still hold characters without a width.
+  const isEmpty = (box) => /^[\s\u200B\uFEFF]*$/.test(box.value ?? box.textContent);
   // An edited message has its input box inside the message.
   const isForNewMessages = (box) => !box.closest(messageSelector);
   const idOf = (message) => message.getAttribute(idAttribute);
@@ -207,9 +208,10 @@ function (allowedHosts) {
       // The page may also replace the input box after sending.
       if (appeared === null && box.isConnected && !isEmpty(box)) return letGo();
       wait.isWaiting = false;
-      // Without the messages from before, the list shows another conversation.
-      const isSameList = [...list.querySelectorAll(messageSelector)].some((item) => known.has(idOf(item)));
-      if (!isSameList) endHold();
+      // One message can be missing because it was deleted. Without several of them, the list
+      // shows something else, for example another conversation, and needs its own height.
+      const present = new Set([...list.querySelectorAll(messageSelector)].map(idOf));
+      if ([...known].filter((id) => !present.has(id)).length > 1) endHold();
       if (isHolding) release ??= holdHeight(list);
       const message = newMessage(list, known);
       if (appeared === null) {
@@ -268,9 +270,16 @@ function (allowedHosts) {
     if (box && isForNewMessages(box) && !isEmpty(box)) follow(box);
   }, true);
 
-  addEventListener("click", () => {
+  /** Whether the click is on a message or in a list, for example to open a thread. */
+  const isInMessages = (target, box) => {
+    if (target.closest?.(messageSelector)) return true;
+    const list = target.querySelector?.(messageSelector) ? target : listAround(target);
+    return !list.contains(box) && list.querySelector(messageSelector) !== null;
+  };
+
+  addEventListener("click", ({ target }) => {
     for (const box of document.querySelectorAll(boxSelector)) {
-      if (isForNewMessages(box) && !isEmpty(box)) follow(box);
+      if (isForNewMessages(box) && !isEmpty(box) && !isInMessages(target, box)) follow(box);
     }
   }, true);
 }
