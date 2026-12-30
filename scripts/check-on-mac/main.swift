@@ -6,7 +6,8 @@ import Carbon
 
 let app = URL(fileURLWithPath: CommandLine.arguments[1])
 let reports = URL(fileURLWithPath: CommandLine.arguments[2])
-let deadline = Date(timeIntervalSinceNow: 180)
+let limit: TimeInterval = 180
+let deadline = Date(timeIntervalSinceNow: limit)
 let installedID = "io.github.jpansy.gchat-native"
 
 func installedApps() -> Set<pid_t> {
@@ -51,6 +52,13 @@ func finish(_ run: CheckRun, report: URL) async -> String? {
     } catch {
         return "the check version did not start: \(error.localizedDescription)"
     }
+}
+
+// macOS might never answer a start, and then nothing below would notice the time.
+DispatchQueue.global().asyncAfter(deadline: .now() + limit + 10) {
+    print("error: macOS did not answer in time, so the remaining checks did not run")
+    NSWorkspace.shared.runningApplications.filter { $0.bundleURL == app }.forEach { $0.forceTerminate() }
+    exit(1)
 }
 
 let installedBefore = installedApps()
