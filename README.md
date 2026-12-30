@@ -13,6 +13,7 @@ Early version. Expect rough edges.
 - Messages appear as macOS notifications while the app is running, even when
   its window is closed. Clicking a notification opens the
   conversation.
+- You can choose to be notified only about important notices, see below.
 - The Dock icon shows a dot when Google Chat shows one on its page icon. Google
   Chat does not do that for every unread message.
 - When Google ends the session, a notification and a dot on the Dock icon tell
@@ -33,6 +34,20 @@ Download the DMG from the
 [latest release](https://github.com/jpansy/gchat-native/releases/latest), open it
 and drag gchat-native to the Applications folder. It needs macOS 14 or later and
 runs on Apple Silicon and Intel. The app can update itself.
+
+## Choose what to be notified about
+
+**gchat-native > Notify About** has two choices:
+
+- **All Messages**: every message that Google Chat reports, and notices from the app.
+- **Important Notices Only**: only notices from the app, such as when Google has signed you
+  out. The dot on the Dock icon still shows unread messages.
+
+Google Chat plays the sound for a message itself, so you still hear it with **Important
+Notices Only**. To turn it off, use the notification settings of Google Chat.
+
+Leave banners for gchat-native turned on in System Settings under **Notifications**.
+Otherwise macOS hides the important notices too.
 
 ## Open at login
 
@@ -131,7 +146,8 @@ message. Nothing is saved until you confirm it there.
 Choose **Help > Send Test Notification**. If nothing appears, allow
 notifications for gchat-native in System Settings and choose an alert style other than
 **None** there. If the test works but
-messages do not, click **Settings** at the top right of Google Chat and turn on
+messages do not, check that **gchat-native > Notify About** is set to **All Messages**.
+Then click **Settings** at the top right of Google Chat and turn on
 **Allow chat notifications**. The chat window also shows a hint about both, until
 you dismiss it.
 

@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) -> ChatWindowController
 
     private let notifier: SystemNotifier
+    private let defaults: UserDefaults
     private let makeChatWindow: MakeChatWindow
     private let setDockLabel: (String?) -> Void
     private let startUpdates: @MainActor (Updater) -> Void
@@ -20,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Tests replace what lies outside the app.
     init(
         notifier: SystemNotifier = SystemNotifier(),
+        defaults: UserDefaults = .standard,
         makeChatWindow: @escaping MakeChatWindow = {
             ChatWindowController(notifier: $0, startedAtLogin: $1, onDockDotChange: $2)
         },
@@ -27,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startUpdates: @escaping @MainActor (Updater) -> Void = { $0.start() }
     ) {
         self.notifier = notifier
+        self.defaults = defaults
         self.makeChatWindow = makeChatWindow
         self.setDockLabel = setDockLabel
         self.startUpdates = startUpdates
@@ -158,6 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LoginItem.toggle()
     }
 
+    @objc func chooseNotifications(_ sender: NSMenuItem) {
+        (sender.representedObject as? NotificationChoice)?.save(in: defaults)
+    }
+
     @objc func showChatWindow(_ sender: Any?) {
         chatWindow?.show()
     }
@@ -185,6 +192,10 @@ extension AppDelegate: NSMenuItemValidation {
         case #selector(toggleOpenAtLogin):
             // macOS calls this each time the menu opens.
             menuItem.state = LoginItem.isEnabled ? .on : .off
+            return true
+        case #selector(chooseNotifications):
+            let choice = menuItem.representedObject as? NotificationChoice
+            menuItem.state = choice == .current(in: defaults) ? .on : .off
             return true
         case #selector(sendToThings):
             return chatWindow?.isUserLooking == true && chatWindow?.canSendToThings == true
