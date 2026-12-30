@@ -72,6 +72,8 @@ func button(_ title: String, in view: NSView?) -> NSButton? {
             #expect(!app.window.canSendToThings)
             _ = try await app.chat.call("select('M1')", in: app.webView)
             try await app.expect("The selection is known") { app.window.canSendToThings }
+            app.window.show()
+            try await app.expect("The menu item is available") { app.delegate.validateMenuItem(item) }
             await app.window.sendToThings()
             let address = try #require(app.opened.first?.absoluteString.removingPercentEncoding)
             #expect(address.hasPrefix("things:///add?title=Chat: Team / Anna - Please review the PR"))
@@ -93,6 +95,18 @@ func button(_ title: String, in view: NSView?) -> NSButton? {
             app.start()
             try await app.waitForChat()
             try await Task.sleep(for: .milliseconds(200))
+            #expect(hint(app) == nil)
+        }
+    }
+
+    @Test func theHintAboutThePermissionCanBeDismissed() async throws {
+        try await withSimulatedApp { app in
+            app.notifications.status = .denied
+            try await app.startSignedIn()
+            try await app.expect("The hint appears") { hint(app) != nil }
+            try #require(button("Dismiss", in: hint(app))).performClick(nil)
+            #expect(hint(app) == nil)
+            await app.window.refreshNotificationPermission()
             #expect(hint(app) == nil)
         }
     }

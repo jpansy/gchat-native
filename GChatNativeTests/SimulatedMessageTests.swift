@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 @testable import GChatNative
 
@@ -60,6 +61,22 @@ import Testing
                 try await Task.sleep(for: .milliseconds(20))
             }
             #expect(clicked == ["M2"])
+        }
+    }
+
+    @Test func aClickBringsTheWindowToTheFront() async throws {
+        try await withSimulatedApp { app in
+            try await app.startSignedIn()
+            let other = NSWindow(contentRect: app.window.window!.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            other.isReleasedWhenClosed = false
+            defer { other.close() }
+            other.makeKeyAndOrderFront(nil)
+            try await app.expect("Another window is in front") { NSApp.orderedWindows.first === other }
+            try await app.chat.receive(.init(), in: app.webView)
+            try await app.expect("A notification appears") { app.messages.count == 1 }
+
+            app.notifier.clicked(app.notifications.all[0].identifier)
+            try await app.expect("The chat is in front") { NSApp.orderedWindows.first === app.window.window }
         }
     }
 }
