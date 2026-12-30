@@ -7,6 +7,14 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>gchat-native</title>
         <sparkle:bundleIdentifier>io.github.jpansy.gchat-native</sparkle:bundleIdentifier>
         <item>
+            <title>0.3.0</title>
+            <pubDate>Wed, 30 Dec 2026 02:33:17 +0100</pubDate>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/jpansy/gchat-native/releases/download/v0.3.0/gchat-native-0.3.0.dmg" length="1832454" type="application/octet-stream" sparkle:edSignature="dU2FO787aqzEI0Oc25qGf/06O4m6+VeOH5cFLTRa8e3wSzr2vjqy+2RS1Vbwj1PMHukSOVTU7yZY8pgE/njBBw=="/>
+        </item>
+        <item>
             <title>0.2.0</title>
             <pubDate>Tue, 29 Dec 2026 22:34:21 +0100</pubDate>
             <sparkle:version>2</sparkle:version>
@@ -25,6 +33,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: RZy1YsYsQ1L5/RC+o1G2Z5LW3U4herkAI302A5fLoQrre3JL0LQedcm2GnFr4MJcnpvCObOQW0klbXix+COzBQ==
-length: 1741
+edSignature: 1sGjjT1k11jWG/kQS5x6IKzskQvDR32FAHiu35sPVF0zm33P3Xk4pKlTEvHxZawICh+ajeeftUChELrutCUECw==
+length: 2348
 -->
