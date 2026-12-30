@@ -26,7 +26,14 @@ final class PageColorMonitor: NSObject {
               const canvas = document.createElement("canvas");
               canvas.width = canvas.height = 1;
               const context = canvas.getContext("2d", { willReadFrequently: true });
-              const background = (element) => getComputedStyle(element).backgroundColor;
+
+              // Pages also hide a layer with an opacity of 0, for example around a closed dialog.
+              const opacity = (element) =>
+                element ? getComputedStyle(element).opacity * opacity(element.parentElement) : 1;
+              const background = (element) => {
+                const color = getComputedStyle(element).backgroundColor;
+                return { color, opacity: opacity(element) };
+              };
 
               // Without a background of its own, a page is white, unless it supports a dark theme.
               const isWhiteByDefault = () =>
@@ -41,12 +48,13 @@ final class PageColorMonitor: NSObject {
                 // The background of the body fills the whole page, even outside of the body.
                 if (!elements.includes(document.body)) elements.push(document.body);
                 const colors = elements.map(background).reverse();
-                return isWhiteByDefault() ? ["white", ...colors] : colors;
+                return isWhiteByDefault() ? [{ color: "white", opacity: 1 }, ...colors] : colors;
               };
 
               const mix = (colors) => {
                 context.clearRect(0, 0, 1, 1);
-                for (const color of colors) {
+                for (const { color, opacity } of colors) {
+                  context.globalAlpha = opacity;
                   context.fillStyle = color;
                   context.fillRect(0, 0, 1, 1);
                 }
@@ -58,12 +66,18 @@ final class PageColorMonitor: NSObject {
               const report = () => {
                 const colors = layers();
                 // Mixing costs much more than comparing, and the colors rarely change.
-                if (colors === undefined || colors.join() === last) return;
-                last = colors.join();
+                if (colors === undefined || JSON.stringify(colors) === last) return;
+                last = JSON.stringify(colors);
                 window.webkit.messageHandlers.\(handlerName).postMessage(mix(colors));
               };
               document.addEventListener("DOMContentLoaded", report);
               window.addEventListener("load", report);
+              // Going back can bring back this page with its script, after another page set the color.
+              window.addEventListener("pageshow", (event) => {
+                if (!event.persisted) return;
+                last = undefined;
+                report();
+              });
               setInterval(report, 500);
             })();
             """,
