@@ -204,16 +204,21 @@ private func run(
         #expect(result == [0, 1, 0])
     }
 
-    /// There is hardly ever a frame in between.
+    /// On a busy Mac there can be no frame between the message and its replacement. A promise
+    /// always comes before the next frame.
     @Test(arguments: [36, 56, 76])
-    func theListStaysIfThePageReplacesTheMessageAtOnce(height: Int) async throws {
+    func theListStaysWithoutAFrameInBetween(height: Int) async throws {
         let result = try await run("""
-            chat.scrollsItself = true; chat.replacesAfter = 1; chat.height = \(height);
-            const way = chat.track('messages'); chat.send('messages');
-            await until(() => chat.count > 40); await wait(3000);
-            return [way.back, way.down, chat.hidden('messages')];
+            chat.scrollsItself = true; chat.height = \(height);
+            chat.afterAdd = async (name) => {
+              await null;
+              chat.replace(chat.area(name).lastElementChild);
+            };
+            chat.send('messages'); await until(() => chat.count > 40); await wait(1000);
+            const early = chat.hidden('messages'); await wait(2500);
+            return [early, chat.hidden('messages')];
             """, onScreen: true)
-        #expect(result == [0, 1, 0])
+        #expect(result == [0, 0])
     }
 
     @Test func theListStaysIfThePageTakesLongToReplaceTheMessage() async throws {
