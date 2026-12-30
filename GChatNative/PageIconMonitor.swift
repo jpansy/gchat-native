@@ -31,6 +31,8 @@ final class PageIconMonitor: NSObject {
 
     private let logger = Logger(subsystem: AppInfo.logSubsystem, category: "unread")
     var onChange: (UnreadState) -> Void = { _ in }
+    /// Called when Google Chat shows an icon that the app does not know.
+    var onUnknownIcon: () -> Void = {}
     private var state = UnreadState.unknown
 
     func install(in controller: WKUserContentController) {
@@ -83,6 +85,8 @@ extension PageIconMonitor: WKScriptMessageHandler {
         guard GoogleHosts.isChat(message.frameInfo.request.url),
               let address = message.body as? String
         else { return }
-        update(UnreadState(iconAddress: address))
+        let state = UnreadState(iconAddress: address)
+        if state == .unknown { onUnknownIcon() }
+        update(state)
     }
 }

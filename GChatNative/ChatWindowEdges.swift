@@ -11,6 +11,7 @@ struct ChatWindowEdges {
         await SignInCheck.run(cookies: $0, userAgent: $1)
     }
     var sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    var now: () -> Date = { Date() }
     /// Whether the window is visible and focused.
     var isUserLooking: (NSWindow) -> Bool = { NSApp.isActive && $0.isVisible && $0.isKeyWindow }
 }

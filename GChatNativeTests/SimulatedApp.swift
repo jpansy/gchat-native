@@ -36,6 +36,7 @@ final class SimulatedApp {
     let defaults: UserDefaults
     let notifier: SystemNotifier
     var isUserLooking = false
+    var now = Date(timeIntervalSince1970: 1_800_000_000)
     private(set) var dockLabel: String?
     private(set) var opened: [URL] = []
     private(set) var updateStarts = 0
@@ -59,6 +60,7 @@ final class SimulatedApp {
                 var edges = chat.edges
                 edges.sleep = { [clock] in try await clock.sleep($0) }
                 edges.isUserLooking = { [unowned self] in isUserLooking && $0.isVisible }
+                edges.now = { [unowned self] in now }
                 return ChatWindowController(
                     notifier: notifier, startedAtLogin: startedAtLogin, dataStore: store, defaults: defaults,
                     openExternally: { [unowned self] in opened.append($0) }, onDockDotChange: onDockDotChange,

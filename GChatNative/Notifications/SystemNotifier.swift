@@ -48,7 +48,9 @@ final class SystemNotifier: NSObject {
         return await permission()
     }
 
-    func show(_ notification: ChatNotification) async {
+    /// Returns whether macOS accepted the notification.
+    @discardableResult
+    func show(_ notification: ChatNotification) async -> Bool {
         let content = UNMutableNotificationContent()
         content.title = notification.title
         content.body = notification.body
@@ -62,8 +64,10 @@ final class SystemNotifier: NSObject {
             if !hasShownWindow() {
                 launchLogger.notice("Notification handed to macOS before the window was ever shown")
             }
+            return true
         } catch {
             logger.error("Notification failed: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 
@@ -77,7 +81,7 @@ final class SystemNotifier: NSObject {
 
     private static let signedOutIdentifier = "signed-out"
 
-    func showSignedOut() async {
+    func showSignedOut() async -> Bool {
         await show(ChatNotification(
             identifier: Self.signedOutIdentifier,
             title: AppInfo.name,

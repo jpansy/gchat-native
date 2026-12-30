@@ -75,6 +75,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window shown: \(chatWindow.hasBeenShown, privacy: .public), \
             in Applications folder: \(Self.isInApplicationsFolder, privacy: .public)
             """)
+        chatWindow.usage.start()
+        if isLoginStart {
+            let isVisible = chatWindow.window?.isVisible == true
+            chatWindow.usage.add(isVisible ? .loginStartWithWindow : .loginStartHidden)
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(macWokeUp), name: NSWorkspace.didWakeNotification, object: nil
+        )
         if isLoginStart {
             // It can open windows of its own, so it waits until the user is there.
             chatWindow.onFirstShow = { [updater, startUpdates] in startUpdates(updater) }
@@ -90,6 +98,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = await notifier.requestPermission()
             await chatWindow.refreshNotificationPermission()
         }
+    }
+
+    @objc private func macWokeUp(_ notification: Notification) {
+        chatWindow?.usage.macWokeUp()
     }
 
     /// Another copy of the app could be the one that macOS opens at login.

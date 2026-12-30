@@ -127,6 +127,32 @@ The app logs when Google Chat uses the notification APIs, without any content:
 log stream --level debug --predicate 'subsystem == "io.github.jpansy.gchat-native"'
 ```
 
+## Counts for testing
+
+To judge a version by its real use, the app can count per day how many messages it passed
+to macOS, how its sign-in checks ended, how often it reported a lost session, how it
+started at login, and how often Google Chat showed an icon that the app does not know.
+This is off unless you turn it on for your Mac:
+
+```bash
+defaults write io.github.jpansy.gchat-native KeepsUsageCounts -bool true
+```
+
+The counts contain only numbers, dates and the version of the app. They stay on your Mac,
+and the app deletes them after 60 days. This command prints them from a day on. What did
+not occur appears as "not seen".
+
+```bash
+scripts/usage-report.sh 2026-12-31
+```
+
+To turn the counts off, delete the setting. The app removes what it has counted at its
+next start.
+
+```bash
+defaults delete io.github.jpansy.gchat-native KeepsUsageCounts
+```
+
 ## License
 
 [MIT](LICENSE). The app includes Sparkle, see
