@@ -15,6 +15,8 @@ final class NotificationBridge: NSObject {
     private let otherScripts: [WKUserScript]
     /// Called when macOS has accepted a notification of the page.
     var onShown: () -> Void = {}
+    /// Whether the user wants to be notified about messages. Asked for each one.
+    var showsMessages: () -> Bool = { true }
     private(set) var permission = WebNotificationPermission.default
     /// The frames that created notifications, needed to report a click.
     private var frames: [(identifier: String, frame: WKFrameInfo)] = []
@@ -80,6 +82,11 @@ final class NotificationBridge: NSObject {
         case .requestPermission:
             return await notifier.requestPermission().rawValue
         case .show(let notification):
+            // The page gets its usual answer, so Google Chat works as if it had been shown.
+            guard showsMessages() else {
+                logger.notice("Notification held back: only important notices are wanted")
+                return nil
+            }
             logger.notice("Google Chat requested a notification")
             remember(notification.identifier, frame: frame)
             if await notifier.show(notification) { onShown() }

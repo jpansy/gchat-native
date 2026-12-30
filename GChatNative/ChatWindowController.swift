@@ -108,6 +108,7 @@ final class ChatWindowController: NSWindowController {
             self?.session?.iconChanged(to: state)
         }
         pageIcon.onUnknownIcon = { [usage] in usage.add(.unknownIcon) }
+        bridge.showsMessages = { NotificationChoice.current(in: defaults) == .allMessages }
         bridge.onShown = { [weak self] in
             guard let self else { return }
             usage.addMessage(windowClosedSince: closedSince)

@@ -10,6 +10,7 @@ enum MainMenu {
             menu.addItem(updateItem)
             menu.addItem(.separator())
             menu.addItem(item("Open at Login", #selector(AppDelegate.toggleOpenAtLogin), target: target))
+            menu.addItem(notifyAboutItem(target: target))
             menu.addItem(.separator())
             menu.addItem(item("Sign Out…", #selector(AppDelegate.signOut), target: target))
             menu.addItem(.separator())
@@ -60,6 +61,18 @@ enum MainMenu {
         }
 
         return main
+    }
+
+    static func notifyAboutItem(target: AppDelegate) -> NSMenuItem {
+        let holder = NSMenuItem(title: "Notify About", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: holder.title)
+        for choice in NotificationChoice.allCases {
+            let choose = item(choice.title, #selector(AppDelegate.chooseNotifications), target: target)
+            choose.representedObject = choice
+            submenu.addItem(choose)
+        }
+        holder.submenu = submenu
+        return holder
     }
 
     @discardableResult

@@ -56,6 +56,7 @@ final class SimulatedApp {
         quit()
         delegate = AppDelegate(
             notifier: notifier,
+            defaults: defaults,
             makeChatWindow: { [unowned self] notifier, startedAtLogin, onDockDotChange in
                 var edges = chat.edges
                 edges.sleep = { [clock] in try await clock.sleep($0) }
